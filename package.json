@@ -1,0 +1,26 @@
+{
+  "name": "whir-tooling",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Release, verification, and site tooling for the Whir Android app.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/samuel-adekunle/whir.git"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "test": "bun test",
+    "check": "bun run typecheck && bun run lint && bun test",
+    "site:deploy": "wrangler deploy --config site/wrangler.jsonc"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.4.0",
+    "@types/bun": "^1.5.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.3",
+    "wrangler": "4.176.0"
+  }
+}

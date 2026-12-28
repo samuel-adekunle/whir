@@ -1,0 +1,8 @@
+* text=auto eol=lf
+
+*.png binary
+*.jar binary
+*.ogg binary
+*.webp binary
+*.keystore binary
+*.p12 binary

@@ -1,0 +1,17 @@
+Whir
+Copyright 2026 Samuel Adekunle
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product bundles or links the following third-party software at runtime:
+
+  AndroidX, Jetpack Compose, and Material 3 (Android Open Source Project)
+    Copyright The Android Open Source Project
+    Licensed under the Apache License, Version 2.0
+
+  Kotlin standard library and kotlinx libraries (JetBrains s.r.o.)
+    Copyright JetBrains s.r.o. and Kotlin Programming Language contributors
+    Licensed under the Apache License, Version 2.0
+
+Build and test only dependencies (not distributed in the APK): Gradle, Android
+Gradle Plugin, Roborazzi, Robolectric, Spotless, ktfmt.

@@ -1,0 +1,10 @@
+Whir is a focus timer you wind by hand. Spin the weighted dial to set 1 to 60 minutes, feel each minute click under your thumb, then tap the center to start. The ring drains as time passes, and the dial stays fidgetable while you work.
+
+Switch to Fidget mode for a distraction-free weighted rotor with three feels: Click Dial, Heavy Ratchet, and Freewheel. Eyes-Free Dim turns the screen near-black so you can fidget without looking.
+
+Privacy first:
+* No network permission, no accounts, no analytics, no ads
+* The task you type never leaves your device and is excluded from backups
+* Open source under the Apache License 2.0
+
+Built for people who think better with their hands. Designed with ADHD in mind, useful for anyone.

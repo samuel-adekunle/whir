@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Whir: tactile focus dial for Android</title>
+  <meta name="description" content="Whir is an offline focus timer and fidget dial for Android. No accounts, no network access, no tracking.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <h1>Whir</h1>
+  <p>A tactile focus dial for Android. Wind the dial to set a timer, or switch to Fidget and spin. Open source, offline, no accounts.</p>
+
+  <div class="card">
+    <a class="button" href="/fdroid/repo/{{APK_FILE}}">Download APK {{VERSION}}</a>
+    <a class="button" href="{{DROIDIFY_LINK}}">Add repo to Droid-ify</a>
+    <p>Android 12 or newer. Latest release: <strong>{{VERSION}}</strong>.</p>
+  </div>
+
+  <h2>Add the F-Droid repository</h2>
+  <p>Open this link on your phone, or scan the code, then confirm the fingerprint matches.</p>
+  <p><code>{{REPO_URL}}</code></p>
+  <img class="qr" src="/qr.svg" width="160" height="160" alt="QR code for the Whir F-Droid repository link">
+  <p>Repository fingerprint (SHA-256):<br><code>{{REPO_FINGERPRINT}}</code></p>
+
+  <h2>Verify the app</h2>
+  <p>APK signing certificate (SHA-256):<br><code>{{APK_CERT_SHA256}}</code></p>
+  <p>Obtainium: add <a href="https://github.com/samuel-adekunle/whir">github.com/samuel-adekunle/whir</a> as the source.</p>
+
+  <h2>Privacy</h2>
+  <p>Whir requests no network permission, collects nothing, and keeps the task text you type on your device only. Backups include settings but never the task text or timer state.</p>
+
+  <h2>Source and changes</h2>
+  <p><a href="https://github.com/samuel-adekunle/whir">Source code</a> (Apache-2.0) and the <a href="https://github.com/samuel-adekunle/whir/blob/main/CHANGELOG.md">changelog</a>.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Whir</string>
+    <string name="app_tagline">Tactile focus dial</string>
+    <string name="home_version">Version %1$s</string>
+</resources>

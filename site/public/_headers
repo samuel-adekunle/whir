@@ -1,0 +1,29 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Robots-Tag: noindex, nofollow
+
+/fdroid/repo/entry.jar
+  Cache-Control: no-cache, must-revalidate
+
+/fdroid/repo/entry.json
+  Cache-Control: no-cache, must-revalidate
+
+/fdroid/repo/index-v2.json
+  Cache-Control: no-cache, must-revalidate
+
+/fdroid/repo/index-v1.jar
+  Cache-Control: no-cache, must-revalidate
+
+/fdroid/repo/index-v1.json
+  Cache-Control: no-cache, must-revalidate
+
+/fdroid/repo/diff/*
+  Cache-Control: no-cache, must-revalidate
+
+/fdroid/repo/*.apk
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/vnd.android.package-archive

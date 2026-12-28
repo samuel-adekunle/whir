@@ -1,0 +1,15 @@
+Categories:
+  - Time
+  - Science & Education
+License: Apache-2.0
+AuthorName: Samuel Adekunle
+WebSite: https://whir.samuel-adekunle.software
+SourceCode: https://github.com/samuel-adekunle/whir
+IssueTracker: https://github.com/samuel-adekunle/whir/issues
+Changelog: https://github.com/samuel-adekunle/whir/blob/main/CHANGELOG.md
+AutoName: Whir
+Summary: Tactile focus timer and fidget dial. Offline, no tracking.
+Description: |-
+  Whir is a focus timer you wind by hand. Spin the weighted dial to set 1 to 60 minutes, then tap the center to start. Switch to Fidget mode for a distraction-free weighted rotor.
+
+  No network permission, no accounts, no analytics.

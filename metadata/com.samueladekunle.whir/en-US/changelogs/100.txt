@@ -1,0 +1,1 @@
+Initial scaffold release. Placeholder screen only; the dial and timer arrive in later releases.

@@ -1,0 +1,12 @@
+tmp/
+srclibs/
+unsigned/
+*.p12
+*.jks
+*.pass
+repo/status
+repo/index.html
+repo/index.css
+repo/index.png
+repo/index.jar
+repo/index.xml

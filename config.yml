@@ -1,0 +1,11 @@
+repo_url: https://whir.samuel-adekunle.software/fdroid/repo
+repo_name: Whir
+repo_description: Official F-Droid repository for Whir, an offline tactile focus timer and fidget dial.
+repo_icon: icon.png
+archive_older: 3
+make_current_version_link: false
+update_stats: false
+keystore: /home/samuel/.config/whir/keys/fdroid-repo.p12
+repo_keyalias: whir-fdroid-repo
+keystorepass: {env: WHIR_FDROID_STORE_PASS}
+keypass: {env: WHIR_FDROID_STORE_PASS}

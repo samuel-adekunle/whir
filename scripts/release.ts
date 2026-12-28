@@ -165,6 +165,8 @@ function main(): void {
       "true",
       "--v3-signing-enabled",
       "true",
+      "--v4-signing-enabled",
+      "false",
       "--min-sdk-version",
       "31",
       "--out",

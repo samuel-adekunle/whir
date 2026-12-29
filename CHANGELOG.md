@@ -3,6 +3,11 @@
 All notable changes to Whir are recorded here. Versions follow `MAJOR.MINOR.PATCH`;
 `versionCode = MAJOR * 10000 + MINOR * 100 + PATCH`.
 
+## 1.0.1
+
+- Replaced deprecated `rememberModalBottomSheetState` with `rememberBottomSheetState` in `SettingsSheet.kt` for a warning-free Kotlin build.
+- Cropped F-Droid / Droid-ify store screenshots to the app viewport (`1080x2200`) with zero Android status bar or navigation bar chrome.
+
 ## 1.0.0
 
 First stable public release.

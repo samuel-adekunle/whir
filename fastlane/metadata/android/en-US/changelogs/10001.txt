@@ -1,0 +1,4 @@
+Whir 1.0.1:
+
+- Updated Material 3 bottom-sheet state API to remove the SettingsSheet deprecation warning.
+- Cropped F-Droid / Droid-ify store screenshots to the app viewport without Android status bar or navigation bar chrome.

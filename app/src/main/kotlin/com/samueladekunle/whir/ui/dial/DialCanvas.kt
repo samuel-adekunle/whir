@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -29,9 +30,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -43,6 +46,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.samueladekunle.whir.R
@@ -99,16 +103,21 @@ fun FocusDial(
     val plus1Label = stringResource(R.string.a11y_adjust_plus_1)
     val plus5Label = stringResource(R.string.a11y_adjust_plus_5)
     val durationText = pluralStringResource(R.plurals.duration_minutes, minutes, minutes)
+    val resources = LocalResources.current
     val formattedRemaining =
         remember(status, minutes, remainingMs) {
             if (status == SessionStatus.IDLE) "%02d:00".format(minutes)
             else TimerStateMachine.formatMmSs(remainingMs)
         }
+    val spokenRemaining =
+        remember(resources, remainingMs) {
+            TimerStateMachine.formatSpokenDuration(resources, remainingMs)
+        }
     val centerA11y =
         when (status) {
             SessionStatus.IDLE -> stringResource(R.string.a11y_start_timer, durationText)
-            SessionStatus.RUNNING -> stringResource(R.string.a11y_pause_timer, formattedRemaining)
-            SessionStatus.PAUSED -> stringResource(R.string.a11y_resume_timer, formattedRemaining)
+            SessionStatus.RUNNING -> stringResource(R.string.a11y_pause_timer, spokenRemaining)
+            SessionStatus.PAUSED -> stringResource(R.string.a11y_resume_timer, spokenRemaining)
             SessionStatus.COMPLETED -> stringResource(R.string.a11y_complete_done)
         }
     val centerCaption =
@@ -180,6 +189,29 @@ fun FocusDial(
                                 )
                             SessionStatus.PAUSED,
                             SessionStatus.COMPLETED -> Unit
+                        }
+                    }
+                    .pointerInput(status, minutes) {
+                        if (status == SessionStatus.IDLE || status == SessionStatus.RUNNING) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    if (event.type == PointerEventType.Scroll) {
+                                        val scrollY =
+                                            event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                                        if (scrollY != 0f) {
+                                            event.changes.forEach { it.consume() }
+                                            if (status == SessionStatus.IDLE) {
+                                                val deltaMin = if (scrollY < 0f) 1 else -1
+                                                onSetMinutes((minutes + deltaMin).coerceIn(1, 60))
+                                            } else {
+                                                val omega = if (scrollY < 0f) 240.0 else -240.0
+                                                onRunningRotorDragEnd(omega)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
         ) {
@@ -257,22 +289,36 @@ fun FocusDial(
                     },
             contentAlignment = Alignment.Center,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = formattedRemaining,
-                    style = MaterialTheme.typography.headlineLarge.withTabularNumbers(),
-                    color =
-                        if (status == SessionStatus.COMPLETED) scheme.onPrimaryContainer
-                        else scheme.onSurface,
-                )
-                Text(
-                    text = centerCaption,
-                    style = MaterialTheme.typography.labelMedium,
-                    color =
-                        if (status == SessionStatus.COMPLETED)
-                            scheme.onPrimaryContainer.copy(alpha = 0.85f)
-                        else scheme.onSurfaceVariant,
-                )
+            // Cap fontScale inside the 116dp circular hub so time and caption never clip.
+            val hubDensity =
+                remember(density) {
+                    Density(
+                        density = density.density,
+                        fontScale = density.fontScale.coerceAtMost(1.15f),
+                    )
+                }
+            CompositionLocalProvider(LocalDensity provides hubDensity) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = formattedRemaining,
+                        style = MaterialTheme.typography.headlineLarge.withTabularNumbers(),
+                        maxLines = 1,
+                        softWrap = false,
+                        color =
+                            if (status == SessionStatus.COMPLETED) scheme.onPrimaryContainer
+                            else scheme.onSurface,
+                    )
+                    Text(
+                        text = centerCaption,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        softWrap = false,
+                        color =
+                            if (status == SessionStatus.COMPLETED)
+                                scheme.onPrimaryContainer.copy(alpha = 0.85f)
+                            else scheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
@@ -330,6 +376,22 @@ fun FidgetDial(
                             onDelta = onDragDelta,
                             onRelease = onDragEnd,
                         )
+                    }
+                    .pointerInput(profile) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                if (event.type == PointerEventType.Scroll) {
+                                    val scrollY = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                                    if (scrollY != 0f) {
+                                        event.changes.forEach { it.consume() }
+                                        val omega =
+                                            (-scrollY.toDouble() * 320.0).coerceIn(-1200.0, 1200.0)
+                                        onDragEnd(omega)
+                                    }
+                                }
+                            }
+                        }
                     }
         ) {
             val angleDeg = angleDegProvider()

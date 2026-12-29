@@ -1,0 +1,6 @@
+Whir 1.0.0: first stable public release.
+
+- Wind-up Focus timer (1 to 60 min) with decoupled inner fidget rotor and Fidget mode (Click, Ratchet, Freewheel).
+- Eyes-Free OLED Dim mode and pure-black AMOLED dark theme.
+- Promoted Live Updates, exact alarm wakeups, and DND-aware completion vibration and chime.
+- TalkBack spoken durations and state announcements, keyboard and mouse-wheel controls, high-contrast palettes, and 2x font scaling support.

@@ -2,6 +2,7 @@ package com.samueladekunle.whir
 
 import android.Manifest
 import android.animation.ValueAnimator
+import android.app.UiModeManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -97,6 +98,7 @@ class MainActivity : ComponentActivity() {
             var showSettings by remember { mutableStateOf(false) }
             var isDimMode by remember { mutableStateOf(false) }
             var animatorsEnabled by remember { mutableStateOf(ValueAnimator.areAnimatorsEnabled()) }
+            var systemContrast by remember { mutableFloatStateOf(readSystemContrast()) }
             var canExactAlarms by remember {
                 mutableStateOf(appContainer.alarmScheduler.canScheduleExactAlarms())
             }
@@ -156,6 +158,7 @@ class MainActivity : ComponentActivity() {
 
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                 animatorsEnabled = ValueAnimator.areAnimatorsEnabled()
+                systemContrast = readSystemContrast()
                 canExactAlarms = appContainer.alarmScheduler.canScheduleExactAlarms()
                 scope.launch {
                     appContainer.timerController.reconcileSystemState(
@@ -385,6 +388,7 @@ class MainActivity : ComponentActivity() {
             WhirTheme(
                 themeMode = settings.themeMode,
                 pureBlackAmoled = settings.pureBlackAmoled,
+                highContrast = systemContrast >= 0.5f,
             ) {
                 WhirScreen(
                     settings = settings,
@@ -689,6 +693,13 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         pendingShortcutAction = intent.action
     }
+
+    private fun readSystemContrast(): Float =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            getSystemService(UiModeManager::class.java)?.contrast ?: 0f
+        } else {
+            0f
+        }
 
     private fun installedVersionInfo(): Pair<String, Long> {
         val info =

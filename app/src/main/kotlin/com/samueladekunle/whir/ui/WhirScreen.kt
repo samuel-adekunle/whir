@@ -1,5 +1,6 @@
 package com.samueladekunle.whir.ui
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,17 +15,34 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.samueladekunle.whir.R
 import com.samueladekunle.whir.data.SessionStatus
 import com.samueladekunle.whir.data.WhirMode
 import com.samueladekunle.whir.data.WhirSession
@@ -90,6 +108,45 @@ fun WhirScreen(
     val focusManager = LocalFocusManager.current
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
+    val resources = LocalResources.current
+    var isTaskFieldFocused by remember { mutableStateOf(false) }
+    var previousStatus by remember { mutableStateOf(session.status) }
+    var announcement by remember { mutableStateOf("") }
+
+    // Announce timer state transitions politely without firing on initial render or per tick.
+    LaunchedEffect(session.status) {
+        val prev = previousStatus
+        previousStatus = session.status
+        if (prev == session.status) return@LaunchedEffect
+        announcement =
+            when (session.status) {
+                SessionStatus.RUNNING -> {
+                    val spoken =
+                        TimerStateMachine.formatSpokenDuration(
+                            resources,
+                            displayRemainingMs.takeIf { it > 0L } ?: session.totalMs,
+                        )
+                    if (prev == SessionStatus.PAUSED) {
+                        resources.getString(R.string.a11y_announce_resumed, spoken)
+                    } else {
+                        resources.getString(R.string.a11y_announce_started, spoken)
+                    }
+                }
+                SessionStatus.PAUSED -> {
+                    val spoken =
+                        TimerStateMachine.formatSpokenDuration(resources, session.remainingMs)
+                    resources.getString(R.string.a11y_announce_paused, spoken)
+                }
+                SessionStatus.COMPLETED -> resources.getString(R.string.a11y_announce_completed)
+                SessionStatus.IDLE ->
+                    if (prev == SessionStatus.RUNNING || prev == SessionStatus.PAUSED) {
+                        resources.getString(R.string.a11y_announce_cancelled)
+                    } else {
+                        ""
+                    }
+            }
+    }
+
     val systemGestures = WindowInsets.systemGestures
     val horizontalInset =
         with(density) {
@@ -105,8 +162,73 @@ fun WhirScreen(
             null
         }
 
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(
+        modifier =
+            modifier.fillMaxSize().focusable().onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown || isTaskFieldFocused) {
+                    return@onKeyEvent false
+                }
+                when (settings.lastMode) {
+                    WhirMode.FOCUS ->
+                        when (event.key) {
+                            Key.DirectionUp,
+                            Key.DirectionRight ->
+                                if (session.status == SessionStatus.IDLE) {
+                                    onFocusStepMinutes(1)
+                                    true
+                                } else {
+                                    false
+                                }
+                            Key.DirectionDown,
+                            Key.DirectionLeft ->
+                                if (session.status == SessionStatus.IDLE) {
+                                    onFocusStepMinutes(-1)
+                                    true
+                                } else {
+                                    false
+                                }
+                            Key.Enter,
+                            Key.NumPadEnter,
+                            Key.Spacebar -> {
+                                onFocusCenterClick()
+                                true
+                            }
+                            else -> false
+                        }
+                    WhirMode.FIDGET ->
+                        when (event.key) {
+                            Key.DirectionUp,
+                            Key.DirectionRight -> {
+                                onFidgetAccessibilitySpin()
+                                true
+                            }
+                            Key.DirectionDown,
+                            Key.DirectionLeft -> {
+                                onFidgetDragEnd(-480.0)
+                                true
+                            }
+                            Key.Enter,
+                            Key.NumPadEnter,
+                            Key.Spacebar -> {
+                                onFidgetClickCapPress()
+                                true
+                            }
+                            else -> false
+                        }
+                }
+            },
+        color = MaterialTheme.colorScheme.background,
+    ) {
         Box(modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+            Box(
+                modifier =
+                    Modifier.size(1.dp).align(Alignment.TopStart).semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        if (announcement.isNotEmpty()) {
+                            contentDescription = announcement
+                        }
+                    }
+            )
             BoxWithConstraints(
                 modifier =
                     Modifier.fillMaxSize().padding(horizontal = horizontalInset, vertical = 12.dp)
@@ -166,6 +288,7 @@ fun WhirScreen(
                                 WhirTopBar(
                                     mode = settings.lastMode,
                                     focusPillText = focusPillText,
+                                    focusRemainingMs = displayRemainingMs,
                                     onSelectMode = onSelectMode,
                                     onOpenDim = onOpenDim,
                                     onOpenSettings = onOpenSettings,
@@ -179,6 +302,7 @@ fun WhirScreen(
                                         onTaskTextChange = onTaskTextChange,
                                         onClearTask = onClearTask,
                                         onDone = { focusManager.clearFocus() },
+                                        onTaskFieldFocusChanged = { isTaskFieldFocused = it },
                                     )
                                 } else if (session.status == SessionStatus.COMPLETED) {
                                     FocusCompleteBanner(
@@ -216,6 +340,7 @@ fun WhirScreen(
                         WhirTopBar(
                             mode = settings.lastMode,
                             focusPillText = focusPillText,
+                            focusRemainingMs = displayRemainingMs,
                             onSelectMode = onSelectMode,
                             onOpenDim = onOpenDim,
                             onOpenSettings = onOpenSettings,
@@ -231,6 +356,7 @@ fun WhirScreen(
                                 onTaskTextChange = onTaskTextChange,
                                 onClearTask = onClearTask,
                                 onDone = { focusManager.clearFocus() },
+                                onTaskFieldFocusChanged = { isTaskFieldFocused = it },
                             )
                         } else if (session.status == SessionStatus.COMPLETED) {
                             Spacer(modifier = Modifier.height(10.dp))
@@ -298,6 +424,7 @@ private fun FocusHeaderField(
     onTaskTextChange: (String) -> Unit,
     onClearTask: () -> Unit,
     onDone: () -> Unit,
+    onTaskFieldFocusChanged: (Boolean) -> Unit,
 ) {
     if (session.status == SessionStatus.IDLE) {
         TaskInputField(
@@ -305,6 +432,7 @@ private fun FocusHeaderField(
             onTaskTextChange = onTaskTextChange,
             onClearTask = onClearTask,
             onDone = onDone,
+            onFocusChanged = onTaskFieldFocusChanged,
         )
     } else if (session.taskText.isNotBlank()) {
         ActiveTaskLabel(taskText = session.taskText)

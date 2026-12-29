@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /fdroid/repo/diff/
+
+Sitemap: https://whir.samuel-adekunle.software/sitemap.xml

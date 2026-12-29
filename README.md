@@ -4,7 +4,14 @@ A tactile focus dial for Android. Wind the weighted dial to set a timer from 1 t
 
 Offline by design: no network permission, no accounts, no analytics. The task text you type stays on your device and is excluded from backups.
 
-> Status: `0.1.0` scaffold. The app shows a placeholder screen while the build, signing, and distribution pipeline is proven. The dial, Fidget mode, and timer land in `0.2.0` to `0.4.0`.
+## Features
+
+- **Focus timer (1 to 60 min):** machined rotary dial with magnetic 5-minute stops, optional on-device task label, and a decoupled inner rotor you can fidget while the outer ring drains.
+- **Fidget mode:** Click (60-detent dial), Ratchet (12-notch pawl), and Freewheel (3-lobe weighted rotor), plus a pressable mechanical center click-cap.
+- **Eyes-Free OLED Dim:** pure-black low-luminance scrub surface with hold-to-exit pill, pixel shifting, and a 5-minute inactivity timeout.
+- **Haptics and audio:** API 36+ PWLE envelopes, LRA primitives, and ERM fallback across Off / Soft / Medium / Strong levels, plus optional micro-clicks and a DND-aware completion chime.
+- **Off-screen reliability:** exact alarms, `BOOT_COUNT` reboot recovery, Android 16/17 promoted Live Updates with a task-free lock-screen `publicVersion`, and silent-channel completion notifications.
+- **Accessibility:** TalkBack spoken durations and polite state-transition announcements, keyboard and mouse-wheel control, system high-contrast palette adaptation, Still mode, and 2x font scaling support.
 
 ## Install
 

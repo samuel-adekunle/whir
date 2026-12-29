@@ -1,5 +1,7 @@
 package com.samueladekunle.whir.timer
 
+import android.content.res.Resources
+import com.samueladekunle.whir.R
 import com.samueladekunle.whir.data.SessionStatus
 import com.samueladekunle.whir.data.WhirSession
 import com.samueladekunle.whir.physics.FocusDialMath
@@ -192,5 +194,22 @@ object TimerStateMachine {
         val minutes = totalSeconds / 60L
         val seconds = totalSeconds % 60L
         return "%02d:%02d".format(minutes, seconds)
+    }
+
+    fun formatSpokenDuration(resources: Resources, remainingMs: Long): String {
+        val clamped = remainingMs.coerceAtLeast(0L)
+        val totalSeconds = if (clamped == 0L) 0L else (clamped + 999L) / 1000L
+        val minutes = (totalSeconds / 60L).toInt()
+        val seconds = (totalSeconds % 60L).toInt()
+        return when {
+            minutes > 0 && seconds > 0 ->
+                resources.getString(
+                    R.string.duration_minutes_seconds,
+                    resources.getQuantityString(R.plurals.duration_minutes, minutes, minutes),
+                    resources.getQuantityString(R.plurals.duration_seconds, seconds, seconds),
+                )
+            minutes > 0 -> resources.getQuantityString(R.plurals.duration_minutes, minutes, minutes)
+            else -> resources.getQuantityString(R.plurals.duration_seconds, seconds, seconds)
+        }
     }
 }

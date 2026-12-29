@@ -3,6 +3,16 @@
 All notable changes to Whir are recorded here. Versions follow `MAJOR.MINOR.PATCH`;
 `versionCode = MAJOR * 10000 + MINOR * 100 + PATCH`.
 
+## 1.0.0
+
+First stable public release.
+
+- TalkBack spoken durations (`formatSpokenDuration`) across dial controls, running-timer pill, and polite live-region announcements fired on timer state transitions only.
+- Physical keyboard support (arrow keys and Enter/Space when the task input is unfocused) and mouse-wheel rotary scrolling in Focus and Fidget modes.
+- System high-contrast palette adaptation via `UiModeManager.contrast` (API 34+) with automated WCAG contrast verification across Light, Dark, AMOLED, and High-Contrast schemes.
+- Large font scaling (`fontScale = 2.0f`) hardening with center-hub scale cap, single-line button ellipsis, and matching Roborazzi golden tests.
+- Real-device store screenshots for Droid-ify/F-Droid listings and public site launch metadata (`robots.txt`, `sitemap.xml`, crawlable headers).
+
 ## 0.3.0
 
 Milestone 3: wind-up Focus timer, promoted Live Updates, off-screen reliability, and About diagnostics.

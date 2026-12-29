@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.res.painterResource
@@ -50,6 +51,7 @@ fun TaskInputField(
     onClearTask: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    onFocusChanged: (Boolean) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     InterceptPlatformTextInput(
@@ -89,7 +91,7 @@ fun TaskInputField(
                 ),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onDone() }),
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth().onFocusChanged { onFocusChanged(it.isFocused) },
         )
     }
 }
@@ -165,13 +167,23 @@ fun FocusBottomControls(
                     onClick = onCancel,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) {
-                    Text(text = stringResource(R.string.focus_cancel), maxLines = 1)
+                    Text(
+                        text = stringResource(R.string.focus_cancel),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 Button(
                     onClick = onResume,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) {
-                    Text(text = stringResource(R.string.focus_resume), maxLines = 1)
+                    Text(
+                        text = stringResource(R.string.focus_resume),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         SessionStatus.COMPLETED ->
@@ -183,13 +195,23 @@ fun FocusBottomControls(
                     onClick = onDone,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) {
-                    Text(text = stringResource(R.string.focus_done), maxLines = 1)
+                    Text(
+                        text = stringResource(R.string.focus_done),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 Button(
                     onClick = onPlusFive,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) {
-                    Text(text = stringResource(R.string.focus_plus_five), maxLines = 1)
+                    Text(
+                        text = stringResource(R.string.focus_plus_five),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
     }
@@ -220,13 +242,18 @@ fun FocusStepperRow(
             FilledTonalButton(
                 onClick = { onStepMinutes(delta) },
                 enabled = enabled,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
                 modifier =
                     Modifier.weight(1f).heightIn(min = 48.dp).semantics {
                         contentDescription = a11y
                     },
             ) {
-                Text(text = stringResource(labelRes), maxLines = 1)
+                Text(
+                    text = stringResource(labelRes),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

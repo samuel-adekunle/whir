@@ -324,4 +324,33 @@ class WhirGoldenTest {
         }
         composeRule.onRoot().captureRoboImage("src/test/screenshots/settings_warnings_dark.png")
     }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-xxhdpi", fontScale = 2.0f)
+    fun focusIdleFontScale2x() {
+        composeRule.setContent {
+            SampleWhir(
+                settings = WhirSettings(themeMode = ThemeMode.DARK, lastMode = WhirMode.FOCUS),
+                session = WhirSession(taskText = "Draft design doc"),
+            )
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/focus_idle_font_scale_2x.png")
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-xxhdpi", fontScale = 2.0f)
+    fun fidgetFontScale2x() {
+        composeRule.setContent {
+            SampleWhir(
+                settings =
+                    WhirSettings(
+                        themeMode = ThemeMode.DARK,
+                        lastMode = WhirMode.FIDGET,
+                        fidgetProfile = FidgetProfile.FREEWHEEL,
+                    ),
+                fidgetAngle = 24f,
+            )
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/fidget_font_scale_2x.png")
+    }
 }

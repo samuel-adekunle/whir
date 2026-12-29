@@ -13,7 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import com.samueladekunle.whir.data.ThemeMode
 
-private val WhirLightColors: ColorScheme =
+val WhirLightColors: ColorScheme =
     lightColorScheme(
         primary = Color(0xFF1D6A4A),
         onPrimary = Color(0xFFFFFFFF),
@@ -38,7 +38,7 @@ private val WhirLightColors: ColorScheme =
         outlineVariant = Color(0xFFC0C9C1),
     )
 
-private val WhirDarkColors: ColorScheme =
+val WhirDarkColors: ColorScheme =
     darkColorScheme(
         primary = Color(0xFF9CD6B5),
         onPrimary = Color(0xFF003824),
@@ -74,6 +74,37 @@ fun ColorScheme.toAmoled(): ColorScheme =
         surfaceContainerHighest = Color(0xFF202428),
     )
 
+fun ColorScheme.withHighContrast(darkTheme: Boolean): ColorScheme =
+    if (darkTheme) {
+        copy(
+            primary = Color(0xFFBDF5D3),
+            onPrimary = Color(0xFF001A0F),
+            primaryContainer = Color(0xFF1B6647),
+            onPrimaryContainer = Color(0xFFE7FFF0),
+            secondary = Color(0xFFD6EADF),
+            onSecondary = Color(0xFF0E2117),
+            onBackground = Color.White,
+            onSurface = Color.White,
+            onSurfaceVariant = Color(0xFFE5ECE7),
+            outline = Color(0xFFC2CCC5),
+            outlineVariant = Color(0xFF8C9790),
+        )
+    } else {
+        copy(
+            primary = Color(0xFF0F4A31),
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFF88DFB3),
+            onPrimaryContainer = Color(0xFF00140A),
+            secondary = Color(0xFF2C4034),
+            onSecondary = Color.White,
+            onBackground = Color.Black,
+            onSurface = Color.Black,
+            onSurfaceVariant = Color(0xFF1C231F),
+            outline = Color(0xFF3E4741),
+            outlineVariant = Color(0xFF6B756E),
+        )
+    }
+
 @Composable
 fun isEffectiveDarkTheme(themeMode: ThemeMode): Boolean =
     when (themeMode) {
@@ -86,6 +117,7 @@ fun isEffectiveDarkTheme(themeMode: ThemeMode): Boolean =
 fun WhirTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     pureBlackAmoled: Boolean = false,
+    highContrast: Boolean = false,
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
@@ -97,7 +129,8 @@ fun WhirTheme(
             darkTheme -> WhirDarkColors
             else -> WhirLightColors
         }
-    val finalScheme = if (darkTheme && pureBlackAmoled) baseScheme.toAmoled() else baseScheme
+    val contrasted = if (highContrast) baseScheme.withHighContrast(darkTheme) else baseScheme
+    val finalScheme = if (darkTheme && pureBlackAmoled) contrasted.toAmoled() else contrasted
     MaterialTheme(colorScheme = finalScheme, content = content)
 }
 

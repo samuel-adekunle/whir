@@ -1,6 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Whir</string>
-    <string name="app_tagline">Tactile focus dial</string>
-    <string name="home_version">Version %1$s</string>
+
+    <!-- Modes and top chrome -->
+    <string name="mode_focus">Focus</string>
+    <string name="mode_fidget">Fidget</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_dim">Eyes-free dim</string>
+    <string name="action_clear_task">Clear task</string>
+
+    <!-- Focus controls -->
+    <string name="task_placeholder">Optional task</string>
+    <string name="focus_start">Start</string>
+    <string name="focus_start_m2_hint">Timer engine arrives in M3. Selected %1$d min.</string>
+    <string name="focus_dial_description">Focus timer dial</string>
+    <string name="stepper_minus_5">-5m</string>
+    <string name="stepper_minus_1">-1m</string>
+    <string name="stepper_plus_1">+1m</string>
+    <string name="stepper_plus_5">+5m</string>
+    <string name="a11y_adjust_minus_5">Decrease by 5 minutes</string>
+    <string name="a11y_adjust_minus_1">Decrease by 1 minute</string>
+    <string name="a11y_adjust_plus_1">Increase by 1 minute</string>
+    <string name="a11y_adjust_plus_5">Increase by 5 minutes</string>
+    <string name="a11y_start_timer">Start focus timer for %1$s</string>
+    <plurals name="duration_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+
+    <!-- Fidget profiles and controls -->
+    <string name="profile_click">Click</string>
+    <string name="profile_ratchet">Ratchet</string>
+    <string name="profile_freewheel">Freewheel</string>
+    <string name="a11y_fidget_dial">Fidget dial, %1$s profile</string>
+    <string name="a11y_fidget_spin">Spin rotor</string>
+    <string name="a11y_click_cap">Mechanical click button</string>
+
+    <!-- Eyes-free OLED dim -->
+    <string name="dim_hold_to_exit">Hold to exit</string>
+    <string name="dim_exit_a11y">Exit dim mode</string>
+    <string name="dim_scrub_a11y">Eyes-free fidget surface, %1$s profile</string>
+
+    <!-- Settings sheet -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_haptic_strength">Haptic strength</string>
+    <string name="haptic_off">Off</string>
+    <string name="haptic_soft">Soft</string>
+    <string name="haptic_medium">Medium</string>
+    <string name="haptic_crisp">Strong</string>
+    <string name="settings_test_feel">Test feel</string>
+    <string name="settings_warning_os_haptics_off">System touch haptics are turned off in Android settings.</string>
+    <string name="settings_warning_battery_saver">Battery Saver is active. Android may suppress touch haptics.</string>
+    <string name="settings_warning_outputs_muted">Both haptics and completion chime are off. Timer completion will be silent.</string>
+    <string name="settings_micro_clicks">Dial micro-clicks</string>
+    <string name="settings_micro_clicks_summary">Subtle sound ticks while the app is open</string>
+    <string name="settings_completion_chime">Completion chime</string>
+    <string name="settings_completion_chime_summary">Obeys Do Not Disturb and silences during calls. Completion vibration still bypasses DND unless Haptic strength is Off.</string>
+    <string name="settings_keep_screen_on">Keep screen on while running</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_amoled">Pure-black AMOLED</string>
+    <string name="settings_still_mode">Still mode</string>
+    <string name="still_auto">Auto</string>
+    <string name="still_on">On</string>
+    <string name="still_off">Off</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_meta">Version %1$s (%2$d) · Apache-2.0 · Offline</string>
+
+    <!-- Static launcher shortcuts -->
+    <string name="shortcut_start_25m_short">25 min</string>
+    <string name="shortcut_start_25m_long">Start 25 min</string>
+    <string name="shortcut_fidget_short">Fidget</string>
+    <string name="shortcut_fidget_long">Fidget</string>
 </resources>

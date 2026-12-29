@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
+    <!-- Allowlisting settings.preferences_pb excludes session.preferences_pb (taskText and timer state). -->
     <cloud-backup disableIfNoEncryptionCapabilities="true">
         <include domain="file" path="datastore/settings.preferences_pb" />
     </cloud-backup>

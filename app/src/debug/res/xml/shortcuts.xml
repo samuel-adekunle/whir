@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_focus"
+        android:shortcutId="start_25m"
+        android:shortcutLongLabel="@string/shortcut_start_25m_long"
+        android:shortcutShortLabel="@string/shortcut_start_25m_short">
+        <intent
+            android:action="com.samueladekunle.whir.action.START_25_MIN"
+            android:targetClass="com.samueladekunle.whir.MainActivity"
+            android:targetPackage="com.samueladekunle.whir.debug" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_fidget"
+        android:shortcutId="open_fidget"
+        android:shortcutLongLabel="@string/shortcut_fidget_long"
+        android:shortcutShortLabel="@string/shortcut_fidget_short">
+        <intent
+            android:action="com.samueladekunle.whir.action.OPEN_FIDGET"
+            android:targetClass="com.samueladekunle.whir.MainActivity"
+            android:targetPackage="com.samueladekunle.whir.debug" />
+    </shortcut>
+</shortcuts>

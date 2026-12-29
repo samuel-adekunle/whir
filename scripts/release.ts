@@ -119,9 +119,13 @@ function main(): void {
 
   console.log("== Build the unsigned release APK");
   const unsigned = join(REPO_ROOT, "app/build/outputs/apk/release/app-release-unsigned.apk");
-  run("./gradlew", ["--console=plain", "--no-daemon", "clean", ":app:assembleRelease"], {
-    cwd: REPO_ROOT,
-  });
+  run(
+    "./gradlew",
+    ["--console=plain", "--no-build-cache", "--no-daemon", "clean", ":app:assembleRelease"],
+    {
+      cwd: REPO_ROOT,
+    },
+  );
   const unsignedProblems = verifyApk(unsigned, sdkTool("aapt2"));
   if (unsignedProblems.length > 0)
     fail(`unsigned APK failed the gate:\n${unsignedProblems.join("\n")}`);
@@ -131,9 +135,13 @@ function main(): void {
   try {
     run("git", ["clone", "--quiet", REPO_ROOT, join(scratch, "clone")]);
     run("git", ["checkout", "--quiet", tag], { cwd: join(scratch, "clone") });
-    run("./gradlew", ["--console=plain", "--no-daemon", ":app:assembleRelease"], {
-      cwd: join(scratch, "clone"),
-    });
+    run(
+      "./gradlew",
+      ["--console=plain", "--no-build-cache", "--no-daemon", ":app:assembleRelease"],
+      {
+        cwd: join(scratch, "clone"),
+      },
+    );
     const rebuilt = join(scratch, "clone/app/build/outputs/apk/release/app-release-unsigned.apk");
     if (sha256File(unsigned) !== sha256File(rebuilt)) {
       fail("rebuild differs from the first build; the release is not reproducible");
@@ -325,6 +333,7 @@ function stageFdroidRepo(input: StageInput): void {
   writeFileSync(
     join(fdroidDir, ".gitignore"),
     [
+      "config.yml",
       "tmp/",
       "srclibs/",
       "unsigned/",
@@ -342,6 +351,8 @@ function stageFdroidRepo(input: StageInput): void {
     env: { [FDROID_KEY_ENV]: input.fdroidPass },
   });
 
+  // Untrack any previously committed config.yml from earlier pre-release runs.
+  run("git", ["rm", "--cached", "--ignore-unmatch", "config.yml"], { cwd: fdroidDir });
   run("git", ["add", "-A"], { cwd: fdroidDir });
   if (capture("git", ["status", "--porcelain"], { cwd: fdroidDir }).trim() !== "") {
     run("git", ["commit", "--quiet", "-m", `Release ${input.versionName}`], { cwd: fdroidDir });

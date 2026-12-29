@@ -1,0 +1,47 @@
+package com.samueladekunle.whir.physics
+
+enum class FidgetProfile(
+    val detentCount: Int,
+    val stepDeg: Double,
+    val hysteresisDeg: Double,
+    val dampingPerSec: Double,
+    val detentSpring: Double,
+    val majorEvery: Int,
+    val bearingMinOmegaDegPerSec: Double,
+    val stopOmegaDegPerSec: Double,
+    val snapEpsilonDeg: Double,
+) {
+    CLICK_DIAL(
+        detentCount = 60,
+        stepDeg = 6.0,
+        hysteresisDeg = 1.5,
+        dampingPerSec = 4.2,
+        detentSpring = 18.0,
+        majorEvery = 5,
+        bearingMinOmegaDegPerSec = 0.0,
+        stopOmegaDegPerSec = 4.0,
+        snapEpsilonDeg = 0.15,
+    ),
+    HEAVY_RATCHET(
+        detentCount = 12,
+        stepDeg = 30.0,
+        hysteresisDeg = 6.0,
+        dampingPerSec = 5.5,
+        detentSpring = 36.0,
+        majorEvery = 1,
+        bearingMinOmegaDegPerSec = 0.0,
+        stopOmegaDegPerSec = 6.0,
+        snapEpsilonDeg = 0.25,
+    ),
+    FREEWHEEL(
+        detentCount = 0,
+        stepDeg = 30.0,
+        hysteresisDeg = 0.0,
+        dampingPerSec = 0.55,
+        detentSpring = 0.0,
+        majorEvery = 0,
+        bearingMinOmegaDegPerSec = 35.0,
+        stopOmegaDegPerSec = 2.0,
+        snapEpsilonDeg = 0.0,
+    ),
+}

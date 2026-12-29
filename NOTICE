@@ -15,3 +15,6 @@ This product bundles or links the following third-party software at runtime:
 
 Build and test only dependencies (not distributed in the APK): Gradle, Android
 Gradle Plugin, Roborazzi, Robolectric, Spotless, ktfmt.
+
+Bundled icon and procedurally generated audio assets (see design/ASSETS.md)
+are original works authored for Whir and licensed under Apache-2.0 / CC0-1.0.

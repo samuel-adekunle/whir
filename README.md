@@ -4,6 +4,13 @@ A tactile focus dial for Android. Wind the weighted dial to set a timer from 1 t
 
 Offline by design: no network permission, no accounts, no analytics. The task text you type stays on your device and is excluded from backups.
 
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01_focus_light.png" width="180" alt="Focus mode in light theme">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02_focus_dark.png" width="180" alt="Focus mode in dark theme">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03_fidget_freewheel.png" width="180" alt="Fidget mode freewheel rotor">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04_fidget_dim.png" width="180" alt="Eyes-Free OLED Dim mode">
+</p>
+
 ## Features
 
 - **Focus timer (1 to 60 min):** machined rotary dial with magnetic 5-minute stops, optional on-device task label, and a decoupled inner rotor you can fidget while the outer ring drains.

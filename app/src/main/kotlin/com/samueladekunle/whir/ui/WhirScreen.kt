@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,32 +23,46 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.samueladekunle.whir.data.SessionStatus
 import com.samueladekunle.whir.data.WhirMode
+import com.samueladekunle.whir.data.WhirSession
 import com.samueladekunle.whir.data.WhirSettings
 import com.samueladekunle.whir.physics.FidgetProfile
+import com.samueladekunle.whir.timer.TimerStateMachine
 import com.samueladekunle.whir.ui.dial.FidgetDial
 import com.samueladekunle.whir.ui.dial.FocusDial
 
 @Composable
 fun WhirScreen(
     settings: WhirSettings,
-    taskText: String,
+    session: WhirSession,
+    displayRemainingMs: Long,
+    showExactAlarmWarning: Boolean,
     focusAngleDegProvider: () -> Float,
+    runningRotorAngleDegProvider: () -> Float,
     fidgetAngleDegProvider: () -> Float,
     stillModeActive: Boolean,
     isDimMode: Boolean,
-    snackbarHostState: SnackbarHostState,
     onSelectMode: (WhirMode) -> Unit,
     onSelectProfile: (FidgetProfile) -> Unit,
     onTaskTextChange: (String) -> Unit,
     onClearTask: () -> Unit,
+    onAllowExactAlarms: () -> Unit,
     onFocusDragStart: () -> Unit,
     onFocusDragDelta: (deltaDeg: Double, instantOmegaDegPerSec: Double) -> Unit,
     onFocusDragEnd: () -> Unit,
+    onRunningRotorDragStart: () -> Unit,
+    onRunningRotorDragDelta: (deltaDeg: Double, instantOmegaDegPerSec: Double) -> Unit,
+    onRunningRotorDragEnd: (flingOmegaDegPerSec: Double) -> Unit,
     onFocusSetMinutes: (Int) -> Unit,
     onFocusStepMinutes: (Int) -> Unit,
-    onFocusStartClick: () -> Unit,
+    onFocusCenterClick: () -> Unit,
+    onFocusResume: () -> Unit,
+    onFocusCancel: () -> Unit,
+    onFocusPlusFive: () -> Unit,
+    onFocusDone: () -> Unit,
     onFidgetDragStart: () -> Unit,
     onFidgetDragDelta: (deltaDeg: Double, instantOmegaDegPerSec: Double) -> Unit,
     onFidgetDragEnd: (flingOmegaDegPerSec: Double) -> Unit,
@@ -79,12 +91,18 @@ fun WhirScreen(
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val systemGestures = WindowInsets.systemGestures
-    // Enforce >= 28dp horizontal clearance so edge rotary drags never fight Predictive Back.
     val horizontalInset =
         with(density) {
             val left = systemGestures.getLeft(this, layoutDirection).toDp()
             val right = systemGestures.getRight(this, layoutDirection).toDp()
             maxOf(28.dp, left, right)
+        }
+
+    val focusPillText =
+        if (session.status == SessionStatus.RUNNING || session.status == SessionStatus.PAUSED) {
+            TimerStateMachine.formatMmSs(displayRemainingMs)
+        } else {
+            null
         }
 
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -118,15 +136,21 @@ fun WhirScreen(
                         ) {
                             ActiveDial(
                                 settings = settings,
+                                session = session,
+                                displayRemainingMs = displayRemainingMs,
                                 dialSize = dialSize,
                                 focusAngleDegProvider = focusAngleDegProvider,
+                                runningRotorAngleDegProvider = runningRotorAngleDegProvider,
                                 fidgetAngleDegProvider = fidgetAngleDegProvider,
                                 stillModeActive = stillModeActive,
                                 onFocusDragStart = { dismissFocusAnd(onFocusDragStart) },
                                 onFocusDragDelta = onFocusDragDelta,
                                 onFocusDragEnd = onFocusDragEnd,
+                                onRunningRotorDragStart = onRunningRotorDragStart,
+                                onRunningRotorDragDelta = onRunningRotorDragDelta,
+                                onRunningRotorDragEnd = onRunningRotorDragEnd,
                                 onFocusSetMinutes = onFocusSetMinutes,
-                                onFocusStartClick = { dismissFocusAnd(onFocusStartClick) },
+                                onFocusCenterClick = { dismissFocusAnd(onFocusCenterClick) },
                                 onFidgetDragStart = onFidgetDragStart,
                                 onFidgetDragDelta = onFidgetDragDelta,
                                 onFidgetDragEnd = onFidgetDragEnd,
@@ -138,28 +162,45 @@ fun WhirScreen(
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                             verticalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            WhirTopBar(
-                                mode = settings.lastMode,
-                                onSelectMode = onSelectMode,
-                                onOpenDim = onOpenDim,
-                                onOpenSettings = onOpenSettings,
-                            )
-                            if (settings.lastMode == WhirMode.FOCUS) {
-                                TaskInputField(
-                                    taskText = taskText,
-                                    onTaskTextChange = onTaskTextChange,
-                                    onClearTask = onClearTask,
-                                    onDone = { focusManager.clearFocus() },
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                WhirTopBar(
+                                    mode = settings.lastMode,
+                                    focusPillText = focusPillText,
+                                    onSelectMode = onSelectMode,
+                                    onOpenDim = onOpenDim,
+                                    onOpenSettings = onOpenSettings,
                                 )
-                                FocusStepperRow(
+                                if (settings.lastMode == WhirMode.FOCUS) {
+                                    if (showExactAlarmWarning) {
+                                        ExactAlarmWarningBanner(onAllowClick = onAllowExactAlarms)
+                                    }
+                                    FocusHeaderField(
+                                        session = session,
+                                        onTaskTextChange = onTaskTextChange,
+                                        onClearTask = onClearTask,
+                                        onDone = { focusManager.clearFocus() },
+                                    )
+                                } else if (session.status == SessionStatus.COMPLETED) {
+                                    FocusCompleteBanner(
+                                        onPlusFive = onFocusPlusFive,
+                                        onDone = onFocusDone,
+                                    )
+                                }
+                            }
+                            if (settings.lastMode == WhirMode.FOCUS) {
+                                FocusBottomControls(
+                                    status = session.status,
                                     minutes = settings.lastDurationMin,
                                     onStepMinutes = { delta ->
                                         focusManager.clearFocus()
                                         onFocusStepMinutes(delta)
                                     },
+                                    onResume = onFocusResume,
+                                    onCancel = onFocusCancel,
+                                    onPlusFive = onFocusPlusFive,
+                                    onDone = onFocusDone,
                                 )
                             } else {
-                                Spacer(modifier = Modifier.height(1.dp))
                                 FidgetProfileBar(
                                     selectedProfile = settings.fidgetProfile,
                                     onSelectProfile = onSelectProfile,
@@ -174,18 +215,26 @@ fun WhirScreen(
                     ) {
                         WhirTopBar(
                             mode = settings.lastMode,
+                            focusPillText = focusPillText,
                             onSelectMode = onSelectMode,
                             onOpenDim = onOpenDim,
                             onOpenSettings = onOpenSettings,
                         )
                         if (settings.lastMode == WhirMode.FOCUS) {
+                            if (showExactAlarmWarning) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                ExactAlarmWarningBanner(onAllowClick = onAllowExactAlarms)
+                            }
                             Spacer(modifier = Modifier.height(14.dp))
-                            TaskInputField(
-                                taskText = taskText,
+                            FocusHeaderField(
+                                session = session,
                                 onTaskTextChange = onTaskTextChange,
                                 onClearTask = onClearTask,
                                 onDone = { focusManager.clearFocus() },
                             )
+                        } else if (session.status == SessionStatus.COMPLETED) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            FocusCompleteBanner(onPlusFive = onFocusPlusFive, onDone = onFocusDone)
                         }
                         Box(
                             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -193,15 +242,21 @@ fun WhirScreen(
                         ) {
                             ActiveDial(
                                 settings = settings,
+                                session = session,
+                                displayRemainingMs = displayRemainingMs,
                                 dialSize = dialSize,
                                 focusAngleDegProvider = focusAngleDegProvider,
+                                runningRotorAngleDegProvider = runningRotorAngleDegProvider,
                                 fidgetAngleDegProvider = fidgetAngleDegProvider,
                                 stillModeActive = stillModeActive,
                                 onFocusDragStart = { dismissFocusAnd(onFocusDragStart) },
                                 onFocusDragDelta = onFocusDragDelta,
                                 onFocusDragEnd = onFocusDragEnd,
+                                onRunningRotorDragStart = onRunningRotorDragStart,
+                                onRunningRotorDragDelta = onRunningRotorDragDelta,
+                                onRunningRotorDragEnd = onRunningRotorDragEnd,
                                 onFocusSetMinutes = onFocusSetMinutes,
-                                onFocusStartClick = { dismissFocusAnd(onFocusStartClick) },
+                                onFocusCenterClick = { dismissFocusAnd(onFocusCenterClick) },
                                 onFidgetDragStart = onFidgetDragStart,
                                 onFidgetDragDelta = onFidgetDragDelta,
                                 onFidgetDragEnd = onFidgetDragEnd,
@@ -210,12 +265,17 @@ fun WhirScreen(
                             )
                         }
                         if (settings.lastMode == WhirMode.FOCUS) {
-                            FocusStepperRow(
+                            FocusBottomControls(
+                                status = session.status,
                                 minutes = settings.lastDurationMin,
                                 onStepMinutes = { delta ->
                                     focusManager.clearFocus()
                                     onFocusStepMinutes(delta)
                                 },
+                                onResume = onFocusResume,
+                                onCancel = onFocusCancel,
+                                onPlusFive = onFocusPlusFive,
+                                onDone = onFocusDone,
                                 modifier = Modifier.padding(bottom = 8.dp),
                             )
                         } else {
@@ -228,27 +288,47 @@ fun WhirScreen(
                     }
                 }
             }
-
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp),
-            )
         }
+    }
+}
+
+@Composable
+private fun FocusHeaderField(
+    session: WhirSession,
+    onTaskTextChange: (String) -> Unit,
+    onClearTask: () -> Unit,
+    onDone: () -> Unit,
+) {
+    if (session.status == SessionStatus.IDLE) {
+        TaskInputField(
+            taskText = session.taskText,
+            onTaskTextChange = onTaskTextChange,
+            onClearTask = onClearTask,
+            onDone = onDone,
+        )
+    } else if (session.taskText.isNotBlank()) {
+        ActiveTaskLabel(taskText = session.taskText)
     }
 }
 
 @Composable
 private fun ActiveDial(
     settings: WhirSettings,
-    dialSize: androidx.compose.ui.unit.Dp,
+    session: WhirSession,
+    displayRemainingMs: Long,
+    dialSize: Dp,
     focusAngleDegProvider: () -> Float,
+    runningRotorAngleDegProvider: () -> Float,
     fidgetAngleDegProvider: () -> Float,
     stillModeActive: Boolean,
     onFocusDragStart: () -> Unit,
     onFocusDragDelta: (Double, Double) -> Unit,
     onFocusDragEnd: () -> Unit,
+    onRunningRotorDragStart: () -> Unit,
+    onRunningRotorDragDelta: (Double, Double) -> Unit,
+    onRunningRotorDragEnd: (Double) -> Unit,
     onFocusSetMinutes: (Int) -> Unit,
-    onFocusStartClick: () -> Unit,
+    onFocusCenterClick: () -> Unit,
     onFidgetDragStart: () -> Unit,
     onFidgetDragDelta: (Double, Double) -> Unit,
     onFidgetDragEnd: (Double) -> Unit,
@@ -257,14 +337,21 @@ private fun ActiveDial(
 ) {
     if (settings.lastMode == WhirMode.FOCUS) {
         FocusDial(
+            status = session.status,
             minutes = settings.lastDurationMin,
+            remainingMs = displayRemainingMs,
+            totalMs = session.totalMs,
             angleDegProvider = focusAngleDegProvider,
+            runningRotorAngleDegProvider = runningRotorAngleDegProvider,
             stillMode = stillModeActive,
             onDragStart = onFocusDragStart,
             onDragDelta = onFocusDragDelta,
             onDragEnd = onFocusDragEnd,
+            onRunningRotorDragStart = onRunningRotorDragStart,
+            onRunningRotorDragDelta = onRunningRotorDragDelta,
+            onRunningRotorDragEnd = onRunningRotorDragEnd,
             onSetMinutes = onFocusSetMinutes,
-            onStartClick = onFocusStartClick,
+            onCenterClick = onFocusCenterClick,
             maxDialSize = dialSize,
         )
     } else {

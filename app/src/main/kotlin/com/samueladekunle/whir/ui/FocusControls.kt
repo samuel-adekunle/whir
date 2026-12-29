@@ -4,31 +4,42 @@ import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.samueladekunle.whir.R
 import com.samueladekunle.whir.data.MAX_TASK_LENGTH
+import com.samueladekunle.whir.data.SessionStatus
 import com.samueladekunle.whir.physics.FocusDialMath
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -43,13 +54,12 @@ fun TaskInputField(
     val scheme = MaterialTheme.colorScheme
     InterceptPlatformTextInput(
         interceptor = { request, nextHandler ->
-            val wrapped =
-                androidx.compose.ui.platform.PlatformTextInputMethodRequest { outAttributes ->
-                    val ic = request.createInputConnection(outAttributes)
-                    outAttributes.imeOptions =
-                        outAttributes.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-                    ic
-                }
+            val wrapped = PlatformTextInputMethodRequest { outAttributes ->
+                val ic = request.createInputConnection(outAttributes)
+                outAttributes.imeOptions =
+                    outAttributes.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                ic
+            }
             nextHandler.startInputMethod(wrapped)
         }
     ) {
@@ -81,6 +91,107 @@ fun TaskInputField(
             keyboardActions = KeyboardActions(onDone = { onDone() }),
             modifier = modifier.fillMaxWidth(),
         )
+    }
+}
+
+@Composable
+fun ActiveTaskLabel(taskText: String, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        color = scheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = taskText,
+            style = MaterialTheme.typography.bodyLarge,
+            color = scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+        )
+    }
+}
+
+@Composable
+fun ExactAlarmWarningBanner(onAllowClick: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        color = scheme.errorContainer.copy(alpha = 0.65f),
+        contentColor = scheme.onErrorContainer,
+        shape = RoundedCornerShape(12.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(R.string.exact_alarm_warning),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+            )
+            TextButton(onClick = onAllowClick) {
+                Text(text = stringResource(R.string.exact_alarm_allow))
+            }
+        }
+    }
+}
+
+@Composable
+fun FocusBottomControls(
+    status: SessionStatus,
+    minutes: Int,
+    onStepMinutes: (Int) -> Unit,
+    onResume: () -> Unit,
+    onCancel: () -> Unit,
+    onPlusFive: () -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    when (status) {
+        SessionStatus.IDLE ->
+            FocusStepperRow(minutes = minutes, onStepMinutes = onStepMinutes, modifier = modifier)
+        SessionStatus.RUNNING -> Spacer(modifier = modifier.height(48.dp))
+        SessionStatus.PAUSED ->
+            Row(
+                modifier = modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onCancel,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) {
+                    Text(text = stringResource(R.string.focus_cancel), maxLines = 1)
+                }
+                Button(
+                    onClick = onResume,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) {
+                    Text(text = stringResource(R.string.focus_resume), maxLines = 1)
+                }
+            }
+        SessionStatus.COMPLETED ->
+            Row(
+                modifier = modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onDone,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) {
+                    Text(text = stringResource(R.string.focus_done), maxLines = 1)
+                }
+                Button(
+                    onClick = onPlusFive,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) {
+                    Text(text = stringResource(R.string.focus_plus_five), maxLines = 1)
+                }
+            }
     }
 }
 

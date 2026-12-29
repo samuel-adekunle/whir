@@ -1,5 +1,9 @@
 package com.samueladekunle.whir.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,10 +27,17 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.samueladekunle.whir.R
 import com.samueladekunle.whir.data.HapticStrength
 import com.samueladekunle.whir.data.StillMode
@@ -39,8 +50,7 @@ import com.samueladekunle.whir.haptics.HapticSystemStatus
 fun SettingsModalSheet(
     settings: WhirSettings,
     status: HapticSystemStatus,
-    versionName: String,
-    versionCode: Long,
+    diagnostics: DebugDiagnostics,
     onDismiss: () -> Unit,
     onHapticStrengthChange: (HapticStrength) -> Unit,
     onTestFeel: () -> Unit,
@@ -56,8 +66,7 @@ fun SettingsModalSheet(
         SettingsSheetContent(
             settings = settings,
             status = status,
-            versionName = versionName,
-            versionCode = versionCode,
+            diagnostics = diagnostics,
             onHapticStrengthChange = onHapticStrengthChange,
             onTestFeel = onTestFeel,
             onMicroClicksChange = onMicroClicksChange,
@@ -74,8 +83,7 @@ fun SettingsModalSheet(
 fun SettingsSheetContent(
     settings: WhirSettings,
     status: HapticSystemStatus,
-    versionName: String,
-    versionCode: Long,
+    diagnostics: DebugDiagnostics,
     onHapticStrengthChange: (HapticStrength) -> Unit,
     onTestFeel: () -> Unit,
     onMicroClicksChange: (Boolean) -> Unit,
@@ -86,14 +94,20 @@ fun SettingsSheetContent(
     onStillModeChange: (StillMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
+    var showLicenses by remember { mutableStateOf(false) }
+    var debugCopied by remember { mutableStateOf(false) }
+    val sourceUrl = stringResource(R.string.url_source)
+    val issuesUrl = stringResource(R.string.url_issues)
+
     Column(
         modifier =
             modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 16.dp),
+                .padding(bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
@@ -101,7 +115,6 @@ fun SettingsSheetContent(
             style = MaterialTheme.typography.headlineSmall,
         )
 
-        // Haptic strength + Test feel
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -135,7 +148,6 @@ fun SettingsSheetContent(
             }
         }
 
-        // Inline system status warnings
         if (status.osTouchHapticsDisabled) {
             WarningBanner(text = stringResource(R.string.settings_warning_os_haptics_off))
         }
@@ -223,18 +235,90 @@ fun SettingsSheetContent(
 
         HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.4f))
 
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = stringResource(R.string.settings_about),
                 style = MaterialTheme.typography.titleSmall,
             )
             Text(
-                text = stringResource(R.string.settings_about_meta, versionName, versionCode),
+                text =
+                    stringResource(
+                        R.string.settings_about_meta,
+                        diagnostics.versionName,
+                        diagnostics.versionCode,
+                    ),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.about_signing_cert),
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+            )
+            Text(
+                text = diagnostics.certSha256,
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                color = scheme.onSurfaceVariant,
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(
+                    onClick = { openExternalUrl(context, sourceUrl) },
+                    label = { Text(text = stringResource(R.string.about_source)) },
+                )
+                AssistChip(
+                    onClick = { openExternalUrl(context, issuesUrl) },
+                    label = { Text(text = stringResource(R.string.about_issues)) },
+                )
+                AssistChip(
+                    onClick = { showLicenses = true },
+                    label = { Text(text = stringResource(R.string.about_licenses)) },
+                )
+            }
+            AssistChip(
+                onClick = {
+                    val clipboard =
+                        context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    clipboard?.setPrimaryClip(
+                        ClipData.newPlainText("Whir debug info", buildDebugInfoText(diagnostics))
+                    )
+                    debugCopied = true
+                },
+                label = {
+                    Text(
+                        text =
+                            stringResource(
+                                if (debugCopied) R.string.about_debug_copied
+                                else R.string.about_copy_debug
+                            )
+                    )
+                },
+            )
+
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = stringResource(R.string.about_privacy_title),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Text(
+                text = stringResource(R.string.about_privacy_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
             )
         }
         Spacer(modifier = Modifier.height(4.dp))
+    }
+
+    if (showLicenses) {
+        OpenSourceLicensesDialog(onDismiss = { showLicenses = false })
+    }
+}
+
+private fun openExternalUrl(context: Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+    } catch (_: Throwable) {
+        // No browser installed.
     }
 }
 

@@ -3,6 +3,18 @@
 All notable changes to Whir are recorded here. Versions follow `MAJOR.MINOR.PATCH`;
 `versionCode = MAJOR * 10000 + MINOR * 100 + PATCH`.
 
+## 0.3.0
+
+Milestone 3: wind-up Focus timer, promoted Live Updates, off-screen reliability, and About diagnostics.
+
+- Full Focus countdown timer (Idle, Running, Paused, Completed) with atomic `sessionId` state machine and `BOOT_COUNT` recovery.
+- Decoupled inner fidget rotor while the Focus timer runs, plus cross-mode countdown pill and completion banner in Fidget mode.
+- Exact `AlarmManager` wakeups, Android 16/17 promoted Standard Live Updates with `VISIBILITY_PRIVATE` task-free `publicVersion`, and `shortService` completion detachment.
+- Completion vibration (`USAGE_ALARM`, bypasses DND unless haptics are Off) and optional soft chime (`USAGE_NOTIFICATION`, obeys DND/Silent and silences during calls).
+- Lifecycle and notification action receivers (`Pause`, `Resume`, `Cancel`, `+5 min`, `Done`, boot, package replace, time change, exact-alarm change).
+- Expanded About section with signing cert SHA-256, Source/Issues links, Copy debug info, privacy statement, and open-source licenses.
+- Instrumentation test verifying `IME_FLAG_NO_PERSONALIZED_LEARNING` and silent completion channel contract, plus GitHub Actions `emulator-api31` CI job.
+
 ## 0.2.0
 
 Milestone 2: hybrid tactile dial, physics kernel, PWLE haptics, micro-clicks, and Fidget mode.

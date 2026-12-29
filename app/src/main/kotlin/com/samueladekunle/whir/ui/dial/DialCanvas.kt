@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -45,8 +46,10 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.samueladekunle.whir.R
+import com.samueladekunle.whir.data.SessionStatus
 import com.samueladekunle.whir.physics.FidgetProfile
 import com.samueladekunle.whir.physics.FocusDialMath
+import com.samueladekunle.whir.timer.TimerStateMachine
 import com.samueladekunle.whir.ui.theme.withTabularNumbers
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -67,28 +70,58 @@ private fun pointerAngleDeg(position: Offset, center: Offset): Double =
 
 @Composable
 fun FocusDial(
+    status: SessionStatus,
     minutes: Int,
+    remainingMs: Long,
+    totalMs: Long,
     angleDegProvider: () -> Float,
+    runningRotorAngleDegProvider: () -> Float,
     stillMode: Boolean,
     onDragStart: () -> Unit,
     onDragDelta: (deltaDeg: Double, instantOmegaDegPerSec: Double) -> Unit,
     onDragEnd: () -> Unit,
+    onRunningRotorDragStart: () -> Unit,
+    onRunningRotorDragDelta: (deltaDeg: Double, instantOmegaDegPerSec: Double) -> Unit,
+    onRunningRotorDragEnd: (flingOmegaDegPerSec: Double) -> Unit,
     onSetMinutes: (Int) -> Unit,
-    onStartClick: () -> Unit,
+    onCenterClick: () -> Unit,
     modifier: Modifier = Modifier,
     maxDialSize: Dp = 320.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val dialDesc = stringResource(R.string.focus_dial_description)
+    val dialDesc =
+        stringResource(
+            if (status == SessionStatus.RUNNING) R.string.focus_running_rotor_description
+            else R.string.focus_dial_description
+        )
     val minus5Label = stringResource(R.string.a11y_adjust_minus_5)
     val minus1Label = stringResource(R.string.a11y_adjust_minus_1)
     val plus1Label = stringResource(R.string.a11y_adjust_plus_1)
     val plus5Label = stringResource(R.string.a11y_adjust_plus_5)
-    val durationText =
-        androidx.compose.ui.res.pluralStringResource(R.plurals.duration_minutes, minutes, minutes)
-    val startA11y = stringResource(R.string.a11y_start_timer, durationText)
-    val startLabel = stringResource(R.string.focus_start)
-    val formatted = remember(minutes) { "%02d:00".format(minutes) }
+    val durationText = pluralStringResource(R.plurals.duration_minutes, minutes, minutes)
+    val formattedRemaining =
+        remember(status, minutes, remainingMs) {
+            if (status == SessionStatus.IDLE) "%02d:00".format(minutes)
+            else TimerStateMachine.formatMmSs(remainingMs)
+        }
+    val centerA11y =
+        when (status) {
+            SessionStatus.IDLE -> stringResource(R.string.a11y_start_timer, durationText)
+            SessionStatus.RUNNING -> stringResource(R.string.a11y_pause_timer, formattedRemaining)
+            SessionStatus.PAUSED -> stringResource(R.string.a11y_resume_timer, formattedRemaining)
+            SessionStatus.COMPLETED -> stringResource(R.string.a11y_complete_done)
+        }
+    val centerCaption =
+        stringResource(
+            when (status) {
+                SessionStatus.IDLE -> R.string.focus_start
+                SessionStatus.RUNNING -> R.string.focus_pause
+                SessionStatus.PAUSED -> R.string.focus_paused
+                SessionStatus.COMPLETED -> R.string.focus_done
+            }
+        )
+    val progressFraction =
+        if (totalMs > 0L) (remainingMs.toFloat() / totalMs.toFloat()).coerceIn(0f, 1f) else 0f
     val density = LocalDensity.current
 
     Box(
@@ -100,53 +133,92 @@ fun FocusDial(
                 Modifier.fillMaxSize()
                     .semantics {
                         contentDescription = dialDesc
-                        progressBarRangeInfo = ProgressBarRangeInfo(minutes.toFloat(), 1f..60f, 58)
-                        setProgress { value ->
-                            onSetMinutes(value.roundToInt().coerceIn(1, 60))
-                            true
+                        if (status == SessionStatus.IDLE) {
+                            progressBarRangeInfo =
+                                ProgressBarRangeInfo(minutes.toFloat(), 1f..60f, 58)
+                            setProgress { value ->
+                                onSetMinutes(value.roundToInt().coerceIn(1, 60))
+                                true
+                            }
+                            customActions =
+                                listOf(
+                                    CustomAccessibilityAction(minus5Label) {
+                                        onSetMinutes((minutes - 5).coerceIn(1, 60))
+                                        true
+                                    },
+                                    CustomAccessibilityAction(minus1Label) {
+                                        onSetMinutes((minutes - 1).coerceIn(1, 60))
+                                        true
+                                    },
+                                    CustomAccessibilityAction(plus1Label) {
+                                        onSetMinutes((minutes + 1).coerceIn(1, 60))
+                                        true
+                                    },
+                                    CustomAccessibilityAction(plus5Label) {
+                                        onSetMinutes((minutes + 5).coerceIn(1, 60))
+                                        true
+                                    },
+                                )
                         }
-                        customActions =
-                            listOf(
-                                CustomAccessibilityAction(minus5Label) {
-                                    onSetMinutes((minutes - 5).coerceIn(1, 60))
-                                    true
-                                },
-                                CustomAccessibilityAction(minus1Label) {
-                                    onSetMinutes((minutes - 1).coerceIn(1, 60))
-                                    true
-                                },
-                                CustomAccessibilityAction(plus1Label) {
-                                    onSetMinutes((minutes + 1).coerceIn(1, 60))
-                                    true
-                                },
-                                CustomAccessibilityAction(plus5Label) {
-                                    onSetMinutes((minutes + 5).coerceIn(1, 60))
-                                    true
-                                },
-                            )
                     }
-                    .pointerInput(Unit) {
+                    .pointerInput(status) {
                         val hubRadiusPx = with(density) { 64.dp.toPx() }
-                        trackRotaryGesture(
-                            hubExcludeRadiusPx = hubRadiusPx,
-                            onStart = onDragStart,
-                            onDelta = onDragDelta,
-                            onRelease = { onDragEnd() },
-                        )
+                        when (status) {
+                            SessionStatus.IDLE ->
+                                trackRotaryGesture(
+                                    hubExcludeRadiusPx = hubRadiusPx,
+                                    onStart = onDragStart,
+                                    onDelta = onDragDelta,
+                                    onRelease = { onDragEnd() },
+                                )
+                            SessionStatus.RUNNING ->
+                                trackRotaryGesture(
+                                    hubExcludeRadiusPx = hubRadiusPx,
+                                    onStart = onRunningRotorDragStart,
+                                    onDelta = onRunningRotorDragDelta,
+                                    onRelease = onRunningRotorDragEnd,
+                                )
+                            SessionStatus.PAUSED,
+                            SessionStatus.COMPLETED -> Unit
+                        }
                     }
         ) {
-            val angleDeg = angleDegProvider()
-            drawMachinedFocusDial(
-                angleDeg = angleDeg,
-                ringTrackColor = scheme.surfaceContainerHigh,
-                ringRimColor = scheme.outlineVariant.copy(alpha = 0.5f),
-                arcColor = scheme.primary,
-                tickMinorColor = scheme.onSurfaceVariant.copy(alpha = 0.42f),
-                tickMajorColor = scheme.onSurface.copy(alpha = 0.80f),
-                tickMagneticColor = scheme.primary.copy(alpha = 0.90f),
-                dimpleFill = scheme.primary,
-                dimpleRing = scheme.surfaceContainerLowest,
-            )
+            when (status) {
+                SessionStatus.IDLE ->
+                    drawMachinedFocusDial(
+                        angleDeg = angleDegProvider(),
+                        ringTrackColor = scheme.surfaceContainerHigh,
+                        ringRimColor = scheme.outlineVariant.copy(alpha = 0.5f),
+                        arcColor = scheme.primary,
+                        tickMinorColor = scheme.onSurfaceVariant.copy(alpha = 0.42f),
+                        tickMajorColor = scheme.onSurface.copy(alpha = 0.80f),
+                        tickMagneticColor = scheme.primary.copy(alpha = 0.90f),
+                        dimpleFill = scheme.primary,
+                        dimpleRing = scheme.surfaceContainerLowest,
+                    )
+                SessionStatus.RUNNING,
+                SessionStatus.PAUSED ->
+                    drawRunningFocusDial(
+                        progressFraction = progressFraction,
+                        rotorAngleDeg = runningRotorAngleDegProvider(),
+                        isPaused = status == SessionStatus.PAUSED,
+                        ringTrackColor = scheme.surfaceContainerHigh,
+                        ringRimColor = scheme.outlineVariant.copy(alpha = 0.5f),
+                        arcColor =
+                            if (status == SessionStatus.PAUSED) scheme.primary.copy(alpha = 0.55f)
+                            else scheme.primary,
+                        rotorTrackColor = scheme.surfaceContainer,
+                        tickMinorColor = scheme.onSurfaceVariant.copy(alpha = 0.34f),
+                        tickMajorColor = scheme.onSurface.copy(alpha = 0.65f),
+                        dimpleFill = scheme.secondary,
+                        dimpleRing = scheme.surfaceContainerLowest,
+                    )
+                SessionStatus.COMPLETED ->
+                    drawCompletedFocusDial(
+                        ringColor = scheme.primary.copy(alpha = if (stillMode) 0.55f else 0.72f),
+                        outerHaloColor = scheme.primaryContainer.copy(alpha = 0.45f),
+                    )
+            }
         }
 
         // Separated center hub button (>= 48dp touch target, independent semantics from outer
@@ -162,30 +234,44 @@ fun FocusDial(
                         scaleY = s
                     }
                     .clip(CircleShape)
-                    .background(scheme.surfaceContainer)
-                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), CircleShape)
+                    .background(
+                        if (status == SessionStatus.COMPLETED) scheme.primaryContainer
+                        else scheme.surfaceContainer
+                    )
+                    .border(
+                        width = if (status == SessionStatus.RUNNING) 1.5.dp else 1.dp,
+                        color =
+                            if (status == SessionStatus.COMPLETED) scheme.primary
+                            else scheme.outlineVariant.copy(alpha = 0.45f),
+                        shape = CircleShape,
+                    )
                     .clickable(
                         interactionSource = interaction,
                         indication = null,
                         role = Role.Button,
-                        onClick = onStartClick,
+                        onClick = onCenterClick,
                     )
                     .semantics(mergeDescendants = true) {
-                        contentDescription = startA11y
+                        contentDescription = centerA11y
                         role = Role.Button
                     },
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = formatted,
+                    text = formattedRemaining,
                     style = MaterialTheme.typography.headlineLarge.withTabularNumbers(),
-                    color = scheme.onSurface,
+                    color =
+                        if (status == SessionStatus.COMPLETED) scheme.onPrimaryContainer
+                        else scheme.onSurface,
                 )
                 Text(
-                    text = startLabel,
+                    text = centerCaption,
                     style = MaterialTheme.typography.labelMedium,
-                    color = scheme.onSurfaceVariant,
+                    color =
+                        if (status == SessionStatus.COMPLETED)
+                            scheme.onPrimaryContainer.copy(alpha = 0.85f)
+                        else scheme.onSurfaceVariant,
                 )
             }
         }
@@ -294,7 +380,6 @@ fun FidgetDial(
             }
         }
 
-        // Pressable mechanical center click-cap button.
         val interaction = remember { MutableInteractionSource() }
         val pressed by interaction.collectIsPressedAsState()
         val capDiameter = if (profile == FidgetProfile.FREEWHEEL) 84.dp else 112.dp
@@ -365,7 +450,6 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.trackRot
         val activeId: PointerId = down.id
         var prevAngle = pointerAngleDeg(down.position, center)
         var prevTimeNs = down.uptimeMillis * 1_000_000L
-        // Exponentially smoothed angular velocity for crisp, jitter-free flick handoff.
         var smoothedOmega = 0.0
         onStart()
 
@@ -414,7 +498,6 @@ private fun DrawScope.drawMachinedFocusDial(
     val topLeft = Offset(center.x - ringRadius, center.y - ringRadius)
     val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
 
-    // Outer recessed machined bezel.
     drawCircle(
         color = ringRimColor,
         radius = ringRadius + trackStroke * 0.56f,
@@ -428,7 +511,6 @@ private fun DrawScope.drawMachinedFocusDial(
         style = Stroke(width = trackStroke),
     )
 
-    // Forced LTR clock-face arc: starts at 12 o'clock (-90f), sweeps clockwise positive.
     val sweep = angleDeg.coerceIn(6f, 360f)
     drawArc(
         color = arcColor,
@@ -440,7 +522,6 @@ private fun DrawScope.drawMachinedFocusDial(
         style = Stroke(width = trackStroke, cap = StrokeCap.Butt),
     )
 
-    // 60 precision radial tick marks inside the bezel.
     val outerTick = ringRadius + trackStroke * 0.42f
     for (minute in 1..60) {
         val isMajor = minute % 5 == 0
@@ -470,7 +551,6 @@ private fun DrawScope.drawMachinedFocusDial(
         )
     }
 
-    // Rotating tactile thumb dimple pip riding on the track head.
     val pipRad = Math.toRadians(-90.0 + sweep)
     val pipCenter =
         Offset(
@@ -479,6 +559,108 @@ private fun DrawScope.drawMachinedFocusDial(
         )
     drawCircle(color = dimpleRing, radius = trackStroke * 0.56f, center = pipCenter)
     drawCircle(color = dimpleFill, radius = trackStroke * 0.40f, center = pipCenter)
+}
+
+private fun DrawScope.drawRunningFocusDial(
+    progressFraction: Float,
+    rotorAngleDeg: Float,
+    isPaused: Boolean,
+    ringTrackColor: Color,
+    ringRimColor: Color,
+    arcColor: Color,
+    rotorTrackColor: Color,
+    tickMinorColor: Color,
+    tickMajorColor: Color,
+    dimpleFill: Color,
+    dimpleRing: Color,
+) {
+    val minDim = size.minDimension
+    val outerStroke = minDim * 0.052f
+    val outerRadius = minDim * 0.445f
+    val topLeft = Offset(center.x - outerRadius, center.y - outerRadius)
+    val arcSize = Size(outerRadius * 2f, outerRadius * 2f)
+
+    // Outer progress ring drains clockwise (forced LTR clock geometry).
+    drawCircle(
+        color = ringTrackColor,
+        radius = outerRadius,
+        center = center,
+        style = Stroke(width = outerStroke),
+    )
+    if (progressFraction > 0f) {
+        drawArc(
+            color = arcColor,
+            startAngle = -90f,
+            sweepAngle = 360f * progressFraction,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = outerStroke, cap = StrokeCap.Round),
+        )
+    }
+
+    // Inner concentric rotor stays decoupled and freely fidgetable while the timer runs.
+    val rotorStroke = minDim * 0.088f
+    val rotorRadius = minDim * 0.34f
+    drawCircle(
+        color = ringRimColor,
+        radius = rotorRadius + rotorStroke * 0.54f,
+        center = center,
+        style = Stroke(width = 1.5f),
+    )
+    drawCircle(
+        color = rotorTrackColor,
+        radius = rotorRadius,
+        center = center,
+        style = Stroke(width = rotorStroke),
+    )
+    for (i in 0 until 36) {
+        val isMajor = i % 3 == 0
+        val rad = Math.toRadians(-90.0 + rotorAngleDeg + i * 10.0)
+        val cosA = cos(rad).toFloat()
+        val sinA = sin(rad).toFloat()
+        val inner =
+            if (isMajor) rotorRadius - rotorStroke * 0.28f else rotorRadius - rotorStroke * 0.14f
+        val outer = rotorRadius + rotorStroke * 0.28f
+        drawLine(
+            color = if (isMajor) tickMajorColor else tickMinorColor,
+            start = Offset(center.x + cosA * inner, center.y + sinA * inner),
+            end = Offset(center.x + cosA * outer, center.y + sinA * outer),
+            strokeWidth = if (isMajor) 2.2f else 1.2f,
+            cap = StrokeCap.Round,
+        )
+    }
+    if (!isPaused) {
+        val pipRad = Math.toRadians(-90.0 + rotorAngleDeg)
+        val pipCenter =
+            Offset(
+                center.x + cos(pipRad).toFloat() * rotorRadius,
+                center.y + sin(pipRad).toFloat() * rotorRadius,
+            )
+        drawCircle(color = dimpleRing, radius = rotorStroke * 0.38f, center = pipCenter)
+        drawCircle(color = dimpleFill, radius = rotorStroke * 0.26f, center = pipCenter)
+    }
+}
+
+private fun DrawScope.drawCompletedFocusDial(
+    ringColor: Color,
+    outerHaloColor: Color,
+) {
+    val minDim = size.minDimension
+    val stroke = minDim * 0.068f
+    val radius = minDim * 0.41f
+    drawCircle(
+        color = outerHaloColor,
+        radius = radius,
+        center = center,
+        style = Stroke(width = stroke * 1.9f),
+    )
+    drawCircle(
+        color = ringColor,
+        radius = radius,
+        center = center,
+        style = Stroke(width = stroke),
+    )
 }
 
 private fun DrawScope.drawMachinedFidgetDial(
@@ -536,7 +718,6 @@ private fun DrawScope.drawMachinedFidgetDial(
         )
     }
 
-    // Fixed subtle top pawl mark on Heavy Ratchet to accentuate physical detent passage.
     if (heavyNotches) {
         val pawlOuter = ringRadius + trackStroke * 0.68f
         val pawlInner = ringRadius + trackStroke * 0.50f
@@ -549,7 +730,6 @@ private fun DrawScope.drawMachinedFidgetDial(
         )
     }
 
-    // Rotating tactile thumb dimple pip.
     val pipRad = Math.toRadians(-90.0 + angleDeg)
     val pipCenter =
         Offset(

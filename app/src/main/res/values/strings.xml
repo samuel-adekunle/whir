@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Whir</string>
 
     <!-- Modes and top chrome -->
@@ -12,8 +12,17 @@
     <!-- Focus controls -->
     <string name="task_placeholder">Optional task</string>
     <string name="focus_start">Start</string>
-    <string name="focus_start_m2_hint">Timer engine arrives in M3. Selected %1$d min.</string>
+    <string name="focus_pause">Pause</string>
+    <string name="focus_paused">Paused</string>
+    <string name="focus_resume">Resume</string>
+    <string name="focus_cancel">Cancel</string>
+    <string name="focus_plus_five">+5 min</string>
+    <string name="focus_done">Done</string>
+    <string name="focus_complete">Focus complete</string>
     <string name="focus_dial_description">Focus timer dial</string>
+    <string name="focus_running_rotor_description">Fidget rotor while timer runs</string>
+    <string name="exact_alarm_warning">Exact alarms are off. Timer alerts may arrive late in Doze.</string>
+    <string name="exact_alarm_allow">Allow</string>
     <string name="stepper_minus_5">-5m</string>
     <string name="stepper_minus_1">-1m</string>
     <string name="stepper_plus_1">+1m</string>
@@ -23,10 +32,28 @@
     <string name="a11y_adjust_plus_1">Increase by 1 minute</string>
     <string name="a11y_adjust_plus_5">Increase by 5 minutes</string>
     <string name="a11y_start_timer">Start focus timer for %1$s</string>
+    <string name="a11y_pause_timer">Pause focus timer, %1$s remaining</string>
+    <string name="a11y_resume_timer">Resume focus timer, %1$s remaining</string>
+    <string name="a11y_complete_done">Timer complete. Tap to finish.</string>
+    <string name="a11y_focus_running_pill">Focus timer %1$s remaining</string>
     <plurals name="duration_minutes">
         <item quantity="one">%1$d minute</item>
         <item quantity="other">%1$d minutes</item>
     </plurals>
+
+    <!-- Notifications -->
+    <string name="notif_channel_ongoing_name">Active focus timer</string>
+    <string name="notif_channel_ongoing_desc">Silent countdown status while a focus session is running or paused.</string>
+    <string name="notif_channel_complete_name">Focus completion</string>
+    <string name="notif_channel_complete_desc">Alerts when a focus timer finishes. Whir manages vibration and optional chime directly.</string>
+    <string name="notif_title_running">Focusing</string>
+    <string name="notif_title_paused">Focus paused</string>
+    <string name="notif_title_complete">Focus complete</string>
+    <string name="notif_public_running">Focus timer</string>
+    <string name="notif_public_paused">Focus paused · %1$s left</string>
+    <string name="notif_public_complete">Timer finished</string>
+    <string name="notif_body_paused">%1$s remaining</string>
+    <string name="notif_body_complete">Tap +5 min to continue or Done to clear.</string>
 
     <!-- Fidget profiles and controls -->
     <string name="profile_click">Click</string>
@@ -66,8 +93,22 @@
     <string name="still_auto">Auto</string>
     <string name="still_on">On</string>
     <string name="still_off">Off</string>
+
+    <!-- About & OSS licenses -->
     <string name="settings_about">About</string>
     <string name="settings_about_meta">Version %1$s (%2$d) · Apache-2.0 · Offline</string>
+    <string name="about_signing_cert">Signing cert SHA-256</string>
+    <string name="about_source">Source</string>
+    <string name="about_issues">Issues</string>
+    <string name="about_copy_debug">Copy debug info</string>
+    <string name="about_debug_copied">Debug info copied</string>
+    <string name="about_licenses">Open-source licenses</string>
+    <string name="about_privacy_title">Privacy</string>
+    <string name="about_privacy_body">Whir has no internet permission, accounts, analytics, ads, or crash reporting. Your optional task text and active timer stay strictly on this device and are excluded from backups. Only preferences are included in encrypted backups and device transfers.</string>
+    <string name="licenses_close">Close</string>
+    <string name="licenses_body" tools:ignore="TypographyDashes">Whir\nCopyright 2026 Samuel Adekunle\nLicensed under the Apache License, Version 2.0.\n\nRuntime third-party notices:\n\nAndroidX, Jetpack Compose, Material 3, DataStore\nCopyright The Android Open Source Project\nLicensed under the Apache License, Version 2.0.\n\nKotlin standard library and kotlinx.coroutines\nCopyright JetBrains s.r.o. and contributors\nLicensed under the Apache License, Version 2.0.\n\nOriginal bundled assets:\nIcon vector and procedurally synthesized OGG Vorbis audio clips (dial_click.ogg, dial_ratchet.ogg, completion_chime.ogg) authored for Whir under Apache-2.0 / CC0-1.0.\n\nFull license text: https://www.apache.org/licenses/LICENSE-2.0</string>
+    <string name="url_source">https://github.com/samuel-adekunle/whir</string>
+    <string name="url_issues">https://github.com/samuel-adekunle/whir/issues</string>
 
     <!-- Static launcher shortcuts -->
     <string name="shortcut_start_25m_short">25 min</string>

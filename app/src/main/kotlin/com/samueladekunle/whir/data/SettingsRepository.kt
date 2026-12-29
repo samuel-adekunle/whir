@@ -27,6 +27,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 fidgetProfile =
                     safeEnum(prefs[SettingsKeys.FIDGET_PROFILE], FidgetProfile.CLICK_DIAL),
                 lastMode = safeEnum(prefs[SettingsKeys.LAST_MODE], WhirMode.FOCUS),
+                notificationPrompted = prefs[SettingsKeys.NOTIFICATION_PROMPTED] ?: false,
             )
         }
 
@@ -98,6 +99,13 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit {
             it[SettingsKeys.SCHEMA_VERSION] = SETTINGS_SCHEMA_VERSION
             it[SettingsKeys.LAST_MODE] = mode.name
+        }
+    }
+
+    suspend fun setNotificationPrompted(prompted: Boolean) {
+        dataStore.edit {
+            it[SettingsKeys.SCHEMA_VERSION] = SETTINGS_SCHEMA_VERSION
+            it[SettingsKeys.NOTIFICATION_PROMPTED] = prompted
         }
     }
 }

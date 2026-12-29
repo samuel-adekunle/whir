@@ -1,21 +1,28 @@
 package com.samueladekunle.whir
 
+import android.Manifest
 import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.SnackbarHostState
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -23,7 +30,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.samueladekunle.whir.data.SessionStatus
 import com.samueladekunle.whir.data.StillMode
 import com.samueladekunle.whir.data.WhirMode
 import com.samueladekunle.whir.data.WhirSession
@@ -34,10 +44,16 @@ import com.samueladekunle.whir.physics.FocusDialMath
 import com.samueladekunle.whir.physics.RotorEvent
 import com.samueladekunle.whir.physics.RotorPhysicsEngine
 import com.samueladekunle.whir.physics.RotorState
+import com.samueladekunle.whir.timer.TimerController
+import com.samueladekunle.whir.timer.TimerStateMachine
 import com.samueladekunle.whir.ui.SettingsModalSheet
 import com.samueladekunle.whir.ui.WhirScreen
+import com.samueladekunle.whir.ui.buildDiagnostics
+import com.samueladekunle.whir.ui.readSigningCertSha256
 import com.samueladekunle.whir.ui.theme.WhirTheme
 import com.samueladekunle.whir.ui.theme.isEffectiveDarkTheme
+import kotlin.math.abs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -54,6 +70,7 @@ class MainActivity : ComponentActivity() {
         pendingShortcutAction = intent?.action
         val appContainer = (application as WhirApplication).container
         val (versionName, versionCode) = installedVersionInfo()
+        val certSha256 = readSigningCertSha256(this)
 
         setContent {
             val settings by
@@ -65,13 +82,26 @@ class MainActivity : ComponentActivity() {
                     initialValue = WhirSession()
                 )
             val scope = rememberCoroutineScope()
-            val snackbarHostState = remember { SnackbarHostState() }
+            val notifPermLauncher =
+                rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestPermission()
+                ) { granted ->
+                    if (granted) {
+                        scope.launch { appContainer.timerController.refreshNotification() }
+                    }
+                }
+
+            var taskDraft by remember { mutableStateOf("") }
+            var taskDraftDirty by remember { mutableStateOf(false) }
 
             var showSettings by remember { mutableStateOf(false) }
             var isDimMode by remember { mutableStateOf(false) }
             var animatorsEnabled by remember { mutableStateOf(ValueAnimator.areAnimatorsEnabled()) }
+            var canExactAlarms by remember {
+                mutableStateOf(appContainer.alarmScheduler.canScheduleExactAlarms())
+            }
+            var displayRemainingMs by remember { mutableLongStateOf(0L) }
 
-            // Draw-phase angle holders prevent 120 Hz screen recompositions.
             val focusAngleDeg = remember {
                 mutableFloatStateOf(
                     FocusDialMath.minutesToAngleDeg(settings.lastDurationMin).toFloat()
@@ -81,6 +111,10 @@ class MainActivity : ComponentActivity() {
                 mutableDoubleStateOf(FocusDialMath.minutesToAngleDeg(settings.lastDurationMin))
             }
             var isFocusDragging by remember { mutableStateOf(false) }
+
+            val runningRotorAngleDeg = remember { mutableFloatStateOf(0f) }
+            var runningRotorState by remember { mutableStateOf(RotorState()) }
+            var runningRotorActive by remember { mutableStateOf(false) }
 
             val fidgetAngleDeg = remember { mutableFloatStateOf(0f) }
             var rotorState by remember { mutableStateOf(RotorState()) }
@@ -104,11 +138,90 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
 
-            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-                animatorsEnabled = ValueAnimator.areAnimatorsEnabled()
+            // Hold FLAG_KEEP_SCREEN_ON only while Focus is RUNNING (Dim overlay manages its own).
+            DisposableEffect(settings.keepScreenOn, session.status, isDimMode) {
+                val keepOn =
+                    !isDimMode && settings.keepScreenOn && session.status == SessionStatus.RUNNING
+                if (keepOn) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else if (!isDimMode) {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                onDispose {
+                    if (!isDimMode) {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                }
             }
 
-            // Keep visual Focus angle synced when persisted duration changes externally.
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                animatorsEnabled = ValueAnimator.areAnimatorsEnabled()
+                canExactAlarms = appContainer.alarmScheduler.canScheduleExactAlarms()
+                scope.launch {
+                    appContainer.timerController.reconcileSystemState(
+                        TimerController.REASON_APP_RESUME
+                    )
+                }
+            }
+
+            LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+                if (taskDraftDirty) {
+                    val snapshot = taskDraft
+                    taskDraftDirty = false
+                    scope.launch { appContainer.sessionRepository.setTaskText(snapshot) }
+                }
+            }
+
+            LaunchedEffect(session.taskText, session.status) {
+                if (!taskDraftDirty) {
+                    taskDraft = session.taskText
+                }
+            }
+
+            LaunchedEffect(taskDraft, taskDraftDirty) {
+                if (taskDraftDirty) {
+                    delay(150L)
+                    appContainer.sessionRepository.setTaskText(taskDraft)
+                    taskDraftDirty = false
+                }
+            }
+
+            val lifecycleOwner = LocalLifecycleOwner.current
+            // 1-second aligned countdown ticker runs only while visible; hands off atomically at 0.
+            LaunchedEffect(
+                lifecycleOwner,
+                session.status,
+                session.sessionId,
+                session.endElapsedRealtime,
+            ) {
+                when (session.status) {
+                    SessionStatus.RUNNING -> {
+                        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                            while (true) {
+                                val rem =
+                                    TimerStateMachine.remainingMsAt(
+                                        session,
+                                        SystemClock.elapsedRealtime(),
+                                    )
+                                displayRemainingMs = rem
+                                if (rem <= 0L) {
+                                    appContainer.timerController.handleExpiry(
+                                        expectedSessionId = session.sessionId,
+                                        postNotification = true,
+                                    )
+                                    break
+                                }
+                                val nextTickDelay = ((rem - 1L) % 1000L) + 17L
+                                delay(nextTickDelay)
+                            }
+                        }
+                    }
+                    SessionStatus.PAUSED -> displayRemainingMs = session.remainingMs
+                    SessionStatus.COMPLETED,
+                    SessionStatus.IDLE -> displayRemainingMs = 0L
+                }
+            }
+
             LaunchedEffect(settings.lastDurationMin, isFocusDragging) {
                 if (!isFocusDragging) {
                     val snapped = FocusDialMath.snapToMinute(settings.lastDurationMin)
@@ -117,7 +230,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Handle static launcher shortcuts cleanly without forcing extra permissions.
+            fun requestNotifPermissionIfNeeded() {
+                if (
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !settings.notificationPrompted &&
+                        !appContainer.notificationManager.canPostNotifications()
+                ) {
+                    scope.launch { appContainer.settingsRepository.setNotificationPrompted(true) }
+                    notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+
             LaunchedEffect(pendingShortcutAction) {
                 when (pendingShortcutAction) {
                     ACTION_OPEN_FIDGET -> {
@@ -127,9 +250,13 @@ class MainActivity : ComponentActivity() {
                     }
                     ACTION_START_25_MIN -> {
                         appContainer.settingsRepository.setLastMode(WhirMode.FOCUS)
-                        appContainer.settingsRepository.setLastDurationMin(25)
                         isDimMode = false
-                        snackbarHostState.showSnackbar(getString(R.string.focus_start_m2_hint, 25))
+                        if (taskDraftDirty) {
+                            appContainer.sessionRepository.setTaskText(taskDraft)
+                            taskDraftDirty = false
+                        }
+                        appContainer.timerController.start(25)
+                        requestNotifPermissionIfNeeded()
                         pendingShortcutAction = null
                     }
                 }
@@ -191,7 +318,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Event-driven physics frame loop: suspends completely at 0 fps once resting.
+            // Event-driven physics frame loop for Fidget mode (0 fps when resting).
             LaunchedEffect(rotorRunning, settings.fidgetProfile, stillModeActive) {
                 if (!rotorRunning || stillModeActive) {
                     if (stillModeActive && rotorRunning) {
@@ -221,23 +348,63 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Event-driven physics loop for the decoupled Focus RUNNING inner rotor.
+            LaunchedEffect(runningRotorActive, stillModeActive) {
+                if (!runningRotorActive || stillModeActive) {
+                    if (stillModeActive && runningRotorActive) {
+                        runningRotorState = RotorPhysicsEngine.brake(runningRotorState)
+                        runningRotorActive = false
+                    }
+                    return@LaunchedEffect
+                }
+                var prevNanos = 0L
+                while (true) {
+                    val frameNanos = withFrameNanos { it }
+                    if (prevNanos == 0L) {
+                        prevNanos = frameNanos
+                        continue
+                    }
+                    val dtSec = (frameNanos - prevNanos) / 1_000_000_000.0
+                    prevNanos = frameNanos
+                    val (next, events) =
+                        RotorPhysicsEngine.step(runningRotorState, FidgetProfile.CLICK_DIAL, dtSec)
+                    runningRotorState = next
+                    runningRotorAngleDeg.floatValue = next.normalizedAngleDeg
+                    dispatchEvents(events, FidgetProfile.CLICK_DIAL)
+                    if (RotorPhysicsEngine.isSleeping(next, FidgetProfile.CLICK_DIAL)) {
+                        runningRotorActive = false
+                        break
+                    }
+                }
+            }
+
+            val showExactAlarmWarning =
+                Build.VERSION.SDK_INT in Build.VERSION_CODES.S..Build.VERSION_CODES.S_V2 &&
+                    !canExactAlarms
+
             WhirTheme(
                 themeMode = settings.themeMode,
                 pureBlackAmoled = settings.pureBlackAmoled,
             ) {
                 WhirScreen(
                     settings = settings,
-                    taskText = session.taskText,
+                    session =
+                        if (session.status == SessionStatus.IDLE) session.copy(taskText = taskDraft)
+                        else session,
+                    displayRemainingMs = displayRemainingMs,
+                    showExactAlarmWarning = showExactAlarmWarning,
                     focusAngleDegProvider = { focusAngleDeg.floatValue },
+                    runningRotorAngleDegProvider = { runningRotorAngleDeg.floatValue },
                     fidgetAngleDegProvider = { fidgetAngleDeg.floatValue },
                     stillModeActive = stillModeActive,
                     isDimMode = isDimMode,
-                    snackbarHostState = snackbarHostState,
                     onSelectMode = { mode ->
                         if (mode != settings.lastMode) {
                             isDimMode = false
                             rotorState = RotorPhysicsEngine.brake(rotorState)
                             rotorRunning = false
+                            runningRotorState = RotorPhysicsEngine.brake(runningRotorState)
+                            runningRotorActive = false
                             scope.launch { appContainer.settingsRepository.setLastMode(mode) }
                         }
                     },
@@ -261,15 +428,22 @@ class MainActivity : ComponentActivity() {
                         scope.launch { appContainer.settingsRepository.setFidgetProfile(profile) }
                     },
                     onTaskTextChange = { text ->
-                        scope.launch { appContainer.sessionRepository.setTaskText(text) }
+                        taskDraft = text
+                        taskDraftDirty = true
                     },
                     onClearTask = {
+                        taskDraft = ""
+                        taskDraftDirty = false
                         scope.launch { appContainer.sessionRepository.clearTaskText() }
+                    },
+                    onAllowExactAlarms = {
+                        try {
+                            startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
+                        } catch (_: Throwable) {}
                     },
                     onFocusDragStart = { isFocusDragging = true },
                     onFocusDragDelta = { deltaDeg, instantOmega ->
-                        val velNorm =
-                            (kotlin.math.abs(instantOmega) / 480.0).toFloat().coerceIn(0.2f, 1.0f)
+                        val velNorm = (abs(instantOmega) / 480.0).toFloat().coerceIn(0.2f, 1.0f)
                         val result =
                             FocusDialMath.applyAngleDelta(
                                 currentAngleDeg = focusRawAngleDeg,
@@ -292,6 +466,29 @@ class MainActivity : ComponentActivity() {
                         focusRawAngleDeg = snapped
                         focusAngleDeg.floatValue = snapped.toFloat()
                     },
+                    onRunningRotorDragStart = {
+                        runningRotorActive = false
+                        runningRotorState = RotorPhysicsEngine.startDrag(runningRotorState)
+                    },
+                    onRunningRotorDragDelta = { deltaDeg, instantOmega ->
+                        val (next, events) =
+                            RotorPhysicsEngine.applyDragDelta(
+                                state = runningRotorState,
+                                profile = FidgetProfile.CLICK_DIAL,
+                                deltaDeg = deltaDeg,
+                                instantOmegaDegPerSec = instantOmega,
+                            )
+                        runningRotorState = next
+                        runningRotorAngleDeg.floatValue = next.normalizedAngleDeg
+                        dispatchEvents(events, FidgetProfile.CLICK_DIAL)
+                    },
+                    onRunningRotorDragEnd = { flingOmega ->
+                        val released = RotorPhysicsEngine.releaseDrag(runningRotorState, flingOmega)
+                        runningRotorState = released
+                        runningRotorActive =
+                            !stillModeActive &&
+                                !RotorPhysicsEngine.isSleeping(released, FidgetProfile.CLICK_DIAL)
+                    },
                     onFocusSetMinutes = { minutes ->
                         val clamped =
                             minutes.coerceIn(FocusDialMath.MIN_MINUTES, FocusDialMath.MAX_MINUTES)
@@ -309,7 +506,7 @@ class MainActivity : ComponentActivity() {
                             appContainer.settingsRepository.setLastDurationMin(result.minutes)
                         }
                     },
-                    onFocusStartClick = {
+                    onFocusCenterClick = {
                         appContainer.hapticsEngine.play(
                             HapticCue.CLICK_CAP,
                             settings.hapticStrength,
@@ -319,12 +516,37 @@ class MainActivity : ComponentActivity() {
                         appContainer.soundEffectsEngine.playClickCap(
                             settings.dialMicroClicksEnabled
                         )
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                getString(R.string.focus_start_m2_hint, settings.lastDurationMin)
-                            )
+                        when (session.status) {
+                            SessionStatus.IDLE -> {
+                                val pendingTask = if (taskDraftDirty) taskDraft else null
+                                taskDraftDirty = false
+                                scope.launch {
+                                    if (pendingTask != null) {
+                                        appContainer.sessionRepository.setTaskText(pendingTask)
+                                    }
+                                    appContainer.timerController.start(settings.lastDurationMin)
+                                }
+                                requestNotifPermissionIfNeeded()
+                            }
+                            SessionStatus.RUNNING -> {
+                                runningRotorActive = false
+                                runningRotorState = RotorPhysicsEngine.brake(runningRotorState)
+                                scope.launch { appContainer.timerController.pause() }
+                            }
+                            SessionStatus.PAUSED -> {
+                                scope.launch { appContainer.timerController.resume() }
+                            }
+                            SessionStatus.COMPLETED -> {
+                                scope.launch { appContainer.timerController.done() }
+                            }
                         }
                     },
+                    onFocusResume = { scope.launch { appContainer.timerController.resume() } },
+                    onFocusCancel = { scope.launch { appContainer.timerController.cancel() } },
+                    onFocusPlusFive = {
+                        scope.launch { appContainer.timerController.plusFiveMin() }
+                    },
+                    onFocusDone = { scope.launch { appContainer.timerController.done() } },
                     onFidgetDragStart = {
                         rotorRunning = false
                         rotorState = RotorPhysicsEngine.startDrag(rotorState)
@@ -347,7 +569,7 @@ class MainActivity : ComponentActivity() {
                         if (
                             !stillModeActive &&
                                 settings.fidgetProfile == FidgetProfile.FREEWHEEL &&
-                                kotlin.math.abs(flingOmega) > 220.0
+                                abs(flingOmega) > 220.0
                         ) {
                             appContainer.hapticsEngine.play(
                                 HapticCue.FREEWHEEL_IMPULSE,
@@ -396,11 +618,23 @@ class MainActivity : ComponentActivity() {
                             strength = settings.hapticStrength,
                             chimeEnabled = settings.completionChimeEnabled,
                         )
+                    val diagnostics =
+                        buildDiagnostics(
+                            versionName = versionName,
+                            versionCode = versionCode,
+                            certSha256 = certSha256,
+                            hapticCapabilities = appContainer.hapticsEngine.capabilities,
+                            exactAlarmsGranted =
+                                appContainer.alarmScheduler.canScheduleExactAlarms(),
+                            notificationsGranted =
+                                appContainer.notificationManager.canPostNotifications(),
+                            promotedLiveUpdatesEligible =
+                                appContainer.notificationManager.canPostPromotedNotifications(),
+                        )
                     SettingsModalSheet(
                         settings = settings,
                         status = status,
-                        versionName = versionName,
-                        versionCode = versionCode,
+                        diagnostics = diagnostics,
                         onDismiss = { showSettings = false },
                         onHapticStrengthChange = { strength ->
                             scope.launch {

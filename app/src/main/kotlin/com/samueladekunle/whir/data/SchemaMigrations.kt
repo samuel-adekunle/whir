@@ -21,6 +21,7 @@ object SettingsKeys {
     val PURE_BLACK_AMOLED = booleanPreferencesKey("pure_black_amoled")
     val FIDGET_PROFILE = stringPreferencesKey("fidget_profile")
     val LAST_MODE = stringPreferencesKey("last_mode")
+    val NOTIFICATION_PROMPTED = booleanPreferencesKey("notification_prompted")
 }
 
 object SessionKeys {

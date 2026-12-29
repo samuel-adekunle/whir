@@ -46,6 +46,7 @@ data class WhirSettings(
     val pureBlackAmoled: Boolean = false,
     val fidgetProfile: FidgetProfile = FidgetProfile.CLICK_DIAL,
     val lastMode: WhirMode = WhirMode.FOCUS,
+    val notificationPrompted: Boolean = false,
 )
 
 data class WhirSession(

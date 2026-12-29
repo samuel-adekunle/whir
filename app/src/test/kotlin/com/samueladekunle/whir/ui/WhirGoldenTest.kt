@@ -1,15 +1,16 @@
 package com.samueladekunle.whir.ui
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.samueladekunle.whir.data.HapticStrength
+import com.samueladekunle.whir.data.SessionStatus
 import com.samueladekunle.whir.data.ThemeMode
 import com.samueladekunle.whir.data.WhirMode
+import com.samueladekunle.whir.data.WhirSession
 import com.samueladekunle.whir.data.WhirSettings
 import com.samueladekunle.whir.haptics.HapticSystemStatus
 import com.samueladekunle.whir.physics.FidgetProfile
@@ -30,8 +31,10 @@ class WhirGoldenTest {
     @Composable
     private fun SampleWhir(
         settings: WhirSettings,
-        taskText: String = "",
+        session: WhirSession = WhirSession(),
+        displayRemainingMs: Long = 0L,
         focusAngle: Float = 60f,
+        runningRotorAngle: Float = 25f,
         fidgetAngle: Float = 0f,
         isDimMode: Boolean = false,
     ) {
@@ -42,22 +45,32 @@ class WhirGoldenTest {
         ) {
             WhirScreen(
                 settings = settings,
-                taskText = taskText,
+                session = session,
+                displayRemainingMs = displayRemainingMs,
+                showExactAlarmWarning = false,
                 focusAngleDegProvider = { focusAngle },
+                runningRotorAngleDegProvider = { runningRotorAngle },
                 fidgetAngleDegProvider = { fidgetAngle },
                 stillModeActive = false,
                 isDimMode = isDimMode,
-                snackbarHostState = SnackbarHostState(),
                 onSelectMode = {},
                 onSelectProfile = {},
                 onTaskTextChange = {},
                 onClearTask = {},
+                onAllowExactAlarms = {},
                 onFocusDragStart = {},
                 onFocusDragDelta = { _, _ -> },
                 onFocusDragEnd = {},
+                onRunningRotorDragStart = {},
+                onRunningRotorDragDelta = { _, _ -> },
+                onRunningRotorDragEnd = {},
                 onFocusSetMinutes = {},
                 onFocusStepMinutes = {},
-                onFocusStartClick = {},
+                onFocusCenterClick = {},
+                onFocusResume = {},
+                onFocusCancel = {},
+                onFocusPlusFive = {},
+                onFocusDone = {},
                 onFidgetDragStart = {},
                 onFidgetDragDelta = { _, _ -> },
                 onFidgetDragEnd = {},
@@ -75,7 +88,7 @@ class WhirGoldenTest {
         composeRule.setContent {
             SampleWhir(
                 settings = WhirSettings(themeMode = ThemeMode.LIGHT, lastMode = WhirMode.FOCUS),
-                taskText = "Draft design doc",
+                session = WhirSession(taskText = "Draft design doc"),
             )
         }
         composeRule.onRoot().captureRoboImage("src/test/screenshots/focus_idle_light.png")
@@ -86,10 +99,87 @@ class WhirGoldenTest {
         composeRule.setContent {
             SampleWhir(
                 settings = WhirSettings(themeMode = ThemeMode.DARK, lastMode = WhirMode.FOCUS),
-                taskText = "Draft design doc",
+                session = WhirSession(taskText = "Draft design doc"),
             )
         }
         composeRule.onRoot().captureRoboImage("src/test/screenshots/focus_idle_dark.png")
+    }
+
+    @Test
+    fun focusRunningDark() {
+        composeRule.setContent {
+            SampleWhir(
+                settings = WhirSettings(themeMode = ThemeMode.DARK, lastMode = WhirMode.FOCUS),
+                session =
+                    WhirSession(
+                        status = SessionStatus.RUNNING,
+                        totalMs = 600_000L,
+                        remainingMs = 420_000L,
+                        taskText = "Draft design doc",
+                    ),
+                displayRemainingMs = 420_000L,
+            )
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/focus_running_dark.png")
+    }
+
+    @Test
+    fun focusPausedDark() {
+        composeRule.setContent {
+            SampleWhir(
+                settings = WhirSettings(themeMode = ThemeMode.DARK, lastMode = WhirMode.FOCUS),
+                session =
+                    WhirSession(
+                        status = SessionStatus.PAUSED,
+                        totalMs = 600_000L,
+                        remainingMs = 275_000L,
+                        taskText = "Draft design doc",
+                    ),
+                displayRemainingMs = 275_000L,
+            )
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/focus_paused_dark.png")
+    }
+
+    @Test
+    fun focusCompletedDark() {
+        composeRule.setContent {
+            SampleWhir(
+                settings = WhirSettings(themeMode = ThemeMode.DARK, lastMode = WhirMode.FOCUS),
+                session =
+                    WhirSession(
+                        status = SessionStatus.COMPLETED,
+                        totalMs = 600_000L,
+                        remainingMs = 0L,
+                        taskText = "Draft design doc",
+                    ),
+                displayRemainingMs = 0L,
+            )
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/focus_completed_dark.png")
+    }
+
+    @Test
+    fun fidgetRunningPillDark() {
+        composeRule.setContent {
+            SampleWhir(
+                settings =
+                    WhirSettings(
+                        themeMode = ThemeMode.DARK,
+                        lastMode = WhirMode.FIDGET,
+                        fidgetProfile = FidgetProfile.FREEWHEEL,
+                    ),
+                session =
+                    WhirSession(
+                        status = SessionStatus.RUNNING,
+                        totalMs = 600_000L,
+                        remainingMs = 314_000L,
+                    ),
+                displayRemainingMs = 314_000L,
+                fidgetAngle = 24f,
+            )
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/fidget_running_pill_dark.png")
     }
 
     @Test
@@ -208,8 +298,18 @@ class WhirGoldenTest {
                                 batterySaverActive = true,
                                 allCompletionOutputsMuted = true,
                             ),
-                        versionName = "0.2.0",
-                        versionCode = 200L,
+                        diagnostics =
+                            DebugDiagnostics(
+                                versionName = "0.3.0",
+                                versionCode = 300L,
+                                certSha256 =
+                                    "8999EE777469422322E70273BB8C624917FBB761F17966C5EE06FD5C3522952C",
+                                hapticTier = "PWLE_API36",
+                                envelopeSupported = true,
+                                exactAlarmsGranted = true,
+                                notificationsGranted = true,
+                                promotedLiveUpdatesEligible = true,
+                            ),
                         onHapticStrengthChange = {},
                         onTestFeel = {},
                         onMicroClicksChange = {},
